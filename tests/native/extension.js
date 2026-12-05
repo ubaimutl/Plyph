@@ -487,7 +487,7 @@ export default class NativeTest extends Extension {
         });
         assert(restored&&Array.from(restored).join(',')===Array.from(png).join(','),'Compatibility copy: restores exact binary bytes and MIME type');
         const reader=Object.create(PlyphExtension.prototype);
-        reader._pendingClipboardReads=new Set();
+        reader._pendingClipboardReads=new Map();
         let completeRead;
         reader._clipboard={get_text:(_type,callback)=>{completeRead=callback;}};
         assert(await reader._getClipboardText(St.ClipboardType.PRIMARY)==='',
@@ -513,7 +513,7 @@ export default class NativeTest extends Extension {
         capture.destroy();captureDialog.destroy();this._dialog=null;
         const action=Object.create(PlyphExtension.prototype);
         Object.defineProperty(action,'path',{value:this.path});
-        action._pendingClipboardReads=new Set();action._clipboard=clipboard;
+        action._pendingClipboardReads=new Map();action._clipboard=clipboard;
         action._icon=new St.Icon();action._defaultIcon=null;
         action._hideFloatingButton=()=>{};action._clearPointerFeedback=()=>{};
         action._showFeedback=(message,state)=>{if(state==='error')throw new Error(message);};

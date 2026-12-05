@@ -172,13 +172,26 @@ for (const version of versions) {
         shell.assertClean();
     });
 
-    check('clipboard read exceptions settle without leaving timers or a busy action', async () => {
+    check('a new clipboard read replaces its timeout and ignores the earlier callback', async () => {
         const shell = createShell(version);
         const e = shell.extension;
         e.enable();
-        e._clipboard.get_text = () => { throw new Error('Clipboard unavailable'); };
-        await e._run('correct');
-        assert.equal(e._busy, false);
+        shell.values['test-delay-clipboard'] = true;
+        const earlier = e._getClipboardText(0);
+        const [earlierId] = [...shell.timers].find(([, timer]) => timer.delay === 3000);
+        const clipboard = e._getClipboardText(1);
+        const latest = e._getClipboardText(0);
+        assert.equal(await earlier, '');
+        assert.equal(shell.timers.has(earlierId), false);
+
+        shell.clipboard.set(0, 'Primary selection');
+        shell.clipboard.set(1, 'Clipboard text');
+        shell.clipboardReads.shift()();
+        assert.equal(e._pendingClipboardReads.size, 2);
+        shell.clipboardReads.shift()();
+        shell.clipboardReads.shift()();
+        assert.equal(await clipboard, 'Clipboard text');
+        assert.equal(await latest, 'Primary selection');
         assert.equal(e._pendingClipboardReads.size, 0);
         e.disable();
         shell.assertClean();

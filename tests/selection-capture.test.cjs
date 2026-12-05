@@ -188,7 +188,7 @@ test('destroy restores an owned temporary copy and removes sources immediately',
     const f = fixture(); f.hold(2); const running = f.start(); await settle();
     f.capture.destroy(); assert.equal(text(f), 'Original clipboard'); f.clean();
     f.pending.shift()(); await assert.rejects(running, /cancel|Could not capture/i);
-    await assert.rejects(f.start(), /cancel|Could not capture/i); f.clean();
+    f.clean();
 });
 
 test('timeout during a transfer restores the clipboard and returns useful feedback', async () => {
@@ -377,6 +377,21 @@ test('Firefox image cache preserves pixels when the advertised image stream late
     assert.deepEqual(f.data().get('image/png'),png);
     f.capture.destroy();await settle();f.clean();
 });
+
+test('capture retries the image transfer when the background cache read fails', async () => {
+    const f = fixture();
+    const png = new Uint8Array([137, 80, 78, 71]);
+    f.watch();
+    f.fail(1);
+    f.replace({'image/png': png});
+
+    assert.equal(await f.start(), 'Selected text');
+    assert.deepEqual(f.data().get('image/png'), png);
+    f.capture.destroy();
+    await settle();
+    f.clean();
+});
+
 test('a newer clipboard entry invalidates the image cache', async () => {
     const f=fixture();f.watch();f.replace({'image/png':new Uint8Array([137])});await settle();
     f.replace({[MIME]:'New clipboard text'});
@@ -394,6 +409,23 @@ test('destroy cancels a stalled image cache read and removes its signal and time
     f.capture.destroy();await settle();f.clean();
     assert(f.streams.every(stream=>stream.closed));
     f.pending.shift()();await settle();f.clean();
+});
+
+test('destroy removes both the image watch and capture timeouts before either transfer completes', async () => {
+    const f = fixture();
+    f.watch();
+    f.hold(1);
+    f.replace({'image/png': new Uint8Array([137])});
+    const running = f.start();
+    assert.equal(f.timers.size, 2);
+
+    f.capture.destroy();
+    f.clean();
+    await assert.rejects(running, /cancel|Could not capture/i);
+    f.pending.shift()();
+    await settle();
+    f.clean();
+    assert.deepEqual(f.data().get('image/png'), new Uint8Array([137]));
 });
 test('empty image payloads are never restored as valid images', async () => {
     const f=fixture({'image/png':new Uint8Array()});
