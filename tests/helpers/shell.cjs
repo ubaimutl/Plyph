@@ -34,8 +34,10 @@ function createShell(version) {
         }
         disconnect(id) { assert.ok(this.handlers.delete(id), `Unknown signal ${id}`); }
         emit(name, ...args) {
+            let result;
             for (const {name: signal, callback} of [...this.handlers.values()])
-                if (name === signal) callback(this, ...args);
+                if (name === signal) result = callback(this, ...args);
+            return result;
         }
     }
     class Text extends Signals {
@@ -56,6 +58,7 @@ function createShell(version) {
         set_reactive(value) { this.reactive = value; }
         set_single_line_mode(value) { this.single_line_mode = value; }
         set_activatable(value) { this.activatable = value; }
+        has_preedit() { return Boolean(this.preedit); }
         set_line_wrap(value) { this.line_wrap = value; }
         set_line_wrap_mode(value) { this.line_wrap_mode = value; }
         set_selection(start, end) { this.selection = [start, end]; this.cursor = end; }
@@ -318,8 +321,9 @@ function createShell(version) {
             if (version >= 51) {
                 controller.symbol = symbol;
                 controller.state = state;
-                controller.emit('key-press');
-            } else owner.emit('captured-event', {type: () => Clutter.EventType.KEY_PRESS,
+                return controller.emit('key-press');
+            }
+            return owner.emit('captured-event', {type: () => Clutter.EventType.KEY_PRESS,
                 get_key_symbol: () => symbol, get_state: () => state});
         },
         assertClean() {

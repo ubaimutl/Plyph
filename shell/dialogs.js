@@ -423,7 +423,8 @@ class extends Base {
         this._label.clutter_text.set_reactive(true);
         this._label.clutter_text.set_single_line_mode(false);
         this._label.clutter_text.set_activatable(false);
-        this._resultClipboard = installTextClipboard(this, this._label, {editable: true, multiline: true, canEdit: () => !this._refining});
+        this._resultClipboard = installTextClipboard(this, this._label, {editable: true, newlineKey: 'enter',
+            canEdit: () => !this._refining});
         this._label.clutter_text.set_line_wrap(true);
         this._label.clutter_text.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR);
         this._label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
@@ -533,8 +534,8 @@ class extends Base {
                 accessible_name: _('Refinement instruction'), can_focus: true, x_expand: true});
             if (this._compact)
                 this._createComposerScroll();
-            installTextClipboard(this, this._refineEntry, {editable: true, multiline: this._compact,
-                canEdit: () => !this._refining, onSubmit: () => this._refine()});
+            installTextClipboard(this, this._refineEntry, {editable: true,
+                newlineKey: this._compact ? 'shift-enter' : null, canEdit: () => !this._refining});
             this._refineActivateId = this._refineEntry.clutter_text.connect('activate', () => this._refine());
             this._refineButton = new St.Button({style_class: 'icon-button plyph-refine-submit',
                 child: new St.Icon({gicon: Gio.icon_new_for_string(`${refinement.iconsPath}/plyph-submit-symbolic.svg`), icon_size: 16}),
@@ -1432,7 +1433,7 @@ class AskDialog extends ModalDialog.ModalDialog {
             x_expand: true,
         });
         this.contentLayout.add_child(this._entry);
-        installTextClipboard(this, this._entry, {editable: true, onSubmit: () => this._submit()});
+        installTextClipboard(this, this._entry, {editable: true});
         this._inputError = new St.Label({text: _('Enter an instruction to continue.'), visible: false,
             style_class: 'plyph-input-error'});
         this.contentLayout.add_child(this._inputError);

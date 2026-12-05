@@ -3,6 +3,7 @@ import Meta from 'gi://Meta';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
@@ -17,6 +18,87 @@ import {ResultDialog, CompactResultPopup, AskDialog, ErrorDialog} from './shell/
 Gio._promisify(Shell.Screenshot.prototype, 'screenshot_area');
 const delay = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT,ms,()=>{resolve();return GLib.SOURCE_REMOVE;}));
 function assert(ok,description){if(!ok)throw new Error(description);print(`PLYPH-NATIVE: PASS ${description}`);}
+
+const TestInputMethod = GObject.registerClass(
+class PlyphTestInputMethod extends Clutter.InputMethod {
+    vfunc_focus_in() {}
+    vfunc_focus_out() { this._preedit = null; }
+    vfunc_reset() { this._preedit = null; }
+    vfunc_set_cursor_location() {}
+    vfunc_set_surrounding() {}
+    vfunc_update_content_hints() {}
+    vfunc_update_content_purpose() {}
+
+    compose(text) {
+        this._preedit = text;
+        this.set_preedit_text(text, text.length, text.length, Clutter.PreeditResetMode.CLEAR);
+    }
+
+    vfunc_filter_key_event(event) {
+        if (event.type() !== Clutter.EventType.KEY_PRESS)
+            return false;
+        const key = event.get_key_symbol();
+        if (key !== Clutter.KEY_Escape && (key !== Clutter.KEY_Return || !this._preedit))
+            return false;
+
+        const text = this._preedit;
+        if (text) {
+            this._preedit = null;
+            this.set_preedit_text(null, 0, 0, Clutter.PreeditResetMode.CLEAR);
+            if (key === Clutter.KEY_Return)
+                this.commit(text);
+        }
+        this.notify_key_event(event, true);
+        return true;
+    }
+});
+
+async function checkIme(backend, combo, iconsPath) {
+    const original = backend.get_input_method();
+    const input = new TestInputMethod();
+    backend.set_input_method(input);
+    let popup;
+    try {
+        const questions = [];
+        popup = new CompactResultPopup('', null, () => {}, () => {}, null, () => { popup = null; },
+            null, false, {
+                ask: {hasSelection: false},
+                iconsPath,
+                discuss: async conversation => {
+                    questions.push(conversation.at(-1).content);
+                    return 'Reply';
+                },
+                destroy() {},
+            });
+        popup.open();
+        await delay(80);
+        const entry = popup._refineEntry;
+        entry.set_text('Explain ');
+        input.compose('ph');
+        await delay(80);
+        assert(entry.clutter_text.has_preedit(), 'the real Clutter entry shows IME preedit');
+        await combo(Clutter.KEY_Return);
+        assert(questions.length === 0 && entry.get_text() === 'Explain ph',
+            'the first Enter commits IME preedit without sending');
+        await combo(Clutter.KEY_Return);
+        assert(questions.length === 1 && questions[0] === 'Explain ph',
+            'the second Enter submits the whole question');
+
+        input.compose('pending');
+        await delay(80);
+        assert(entry.clutter_text.has_preedit(), 'the composer has preedit before Escape');
+        await combo(Clutter.KEY_Escape);
+        assert(popup && !entry.clutter_text.has_preedit(), 'Escape cancels active preedit without closing');
+
+        popup._label.clutter_text.grab_key_focus();
+        await combo(Clutter.KEY_Escape);
+        assert(!popup, 'Escape closes the popup while its result field has focus');
+    } finally {
+        popup?.destroy();
+        backend.set_input_method(original);
+    }
+}
+
 export default class NativeTest extends Extension {
     enable(){this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,2500,()=>{this._timer=0;this.run().catch(error=>{print('PLYPH-NATIVE: FAIL '+error.message+'\n'+error.stack);global.context.terminate();});return GLib.SOURCE_REMOVE;});}
     disable(){if(this._timer)GLib.Source.remove(this._timer);this._dialog?.destroy();}
@@ -37,6 +119,7 @@ export default class NativeTest extends Extension {
         const settings = this.getSettings();
         Main.overview.hide();
         await delay(350);
+        await checkIme(backend, combo, `${this.path}/icons`);
         assert(Main.actionMode === Shell.ActionMode.NORMAL, 'desktop is ready for the dictation shortcut');
         settings.set_strv('dictation-shortcut', ['<Control><Shift>F9']);
         const dictation = new Dictation(settings, {

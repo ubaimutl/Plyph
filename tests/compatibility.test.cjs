@@ -944,6 +944,27 @@ for (const version of versions) {
         dialog.destroy();ask.destroy();shell.assertClean();
     });
 
+    check('capture leaves Enter and composing Escape to the input method', () => {
+        const shell = createShell(version);
+        const {Clutter} = shell;
+        const submissions = [];
+        const ask = new shell.AskDialog(text => submissions.push(text), () => {}, () => {});
+        ask._entry.set_text('Existing question');
+        ask._entry.clutter_text.preedit = true;
+        for (const key of [Clutter.KEY_Return, Clutter.KEY_KP_Enter])
+            assert.equal(shell.sendTextKey(ask._entry, key), Clutter.EVENT_PROPAGATE);
+        assert.deepEqual(submissions, []);
+        let closed = 0;
+        ask._escape = () => closed++;
+        assert.equal(shell.sendTextKey(ask._entry, Clutter.KEY_Escape), Clutter.EVENT_PROPAGATE);
+        assert.equal(closed, 0);
+        ask._entry.clutter_text.preedit = false;
+        assert.equal(shell.sendTextKey(ask._entry, Clutter.KEY_Escape), Clutter.EVENT_STOP);
+        assert.equal(closed, 1);
+        ask.destroy();
+        shell.assertClean();
+    });
+
     check('read-only text copies the visible selection and never cuts or pastes', () => {
         const shell = createShell(version);
         const dialog = new shell.ResultDialog('Result', () => {}, () => {}, () => {}, null, null, 'Source', true,

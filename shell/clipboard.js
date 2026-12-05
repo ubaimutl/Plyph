@@ -4,7 +4,7 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
 const SHELL_MAJOR = Number.parseInt(Config.PACKAGE_VERSION, 10);
 
-export function installTextClipboard(owner, actor, {editable = false, multiline = false, canEdit = () => true, onSubmit = null} = {}) {
+export function installTextClipboard(owner, actor, {editable = false, newlineKey = null, canEdit = () => true} = {}) {
     const text = actor.clutter_text;
     actor.can_focus = true;
     text.set_reactive(true);
@@ -14,7 +14,6 @@ export function installTextClipboard(owner, actor, {editable = false, multiline 
         text.set_cursor_visible(true);
         text.set_cursor_size(0);
     }
-    let alive = true;
     let pendingPaste = 0;
     const insertAtSelection = value => {
         text.delete_selection();
@@ -31,19 +30,25 @@ export function installTextClipboard(owner, actor, {editable = false, multiline 
         const shift = (state & Clutter.ModifierType.SHIFT_MASK) !== 0;
         if (state & (Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SUPER_MASK))
             return Clutter.EVENT_PROPAGATE;
+        if (key === Clutter.KEY_Escape && owner._escape && !text.has_preedit()) {
+            owner._escape();
+            return Clutter.EVENT_STOP;
+        }
+        if (!control && (key === Clutter.KEY_Return || key === Clutter.KEY_KP_Enter) &&
+            (newlineKey === 'enter' || (shift && newlineKey === 'shift-enter'))) {
+            if (text.has_preedit())
+                return Clutter.EVENT_PROPAGATE;
+            if (editable && canEdit())
+                insertAtSelection('\n');
+            return Clutter.EVENT_STOP;
+        }
         const selectAll = control && (key === Clutter.KEY_a || key === Clutter.KEY_A);
         const copy = control && (key === Clutter.KEY_c || key === Clutter.KEY_C || key === Clutter.KEY_Insert);
         const cut = (control && (key === Clutter.KEY_x || key === Clutter.KEY_X)) || (shift && key === Clutter.KEY_Delete);
         const paste = (control && (key === Clutter.KEY_v || key === Clutter.KEY_V)) || (shift && key === Clutter.KEY_Insert);
-        const newline = multiline && !control && (key === Clutter.KEY_Return || key === Clutter.KEY_KP_Enter);
-        const submit = onSubmit && !(multiline && shift) &&
-            (key === Clutter.KEY_Return || key === Clutter.KEY_KP_Enter);
-        if (!selectAll && !copy && !cut && !paste && !newline && !submit)
+        if (!selectAll && !copy && !cut && !paste)
             return Clutter.EVENT_PROPAGATE;
-        if (submit) {
-            if (canEdit())
-                onSubmit();
-        } else if (selectAll) {
+        if (selectAll) {
             text.set_selection(0, -1);
         } else if (copy || cut) {
             const selection = text.get_selection();
@@ -52,13 +57,10 @@ export function installTextClipboard(owner, actor, {editable = false, multiline 
                 if (cut)
                     text.delete_selection();
             }
-        } else if (newline) {
-            if (editable && canEdit())
-                insertAtSelection('\n');
         } else if (editable && canEdit()) {
             const request = ++pendingPaste;
             St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, (_clipboard, value) => {
-                if (!alive || request !== pendingPaste || !canEdit() || !value ||
+                if (request !== pendingPaste || !canEdit() || !value ||
                     !actor.contains(global.stage.get_key_focus()))
                     return;
                 insertAtSelection(value);
@@ -99,7 +101,6 @@ export function installTextClipboard(owner, actor, {editable = false, multiline 
     }
     owner._textClipboardHandlers.set(actor, handler);
     actor.connect('destroy', () => {
-        alive = false;
         pendingPaste++;
         owner._textClipboardHandlers.delete(actor);
     });
