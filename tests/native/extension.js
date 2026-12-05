@@ -117,6 +117,7 @@ export default class NativeTest extends Extension {
         const clipboard=St.Clipboard.get_default();
         const read=()=>new Promise(resolve=>clipboard.get_text(St.ClipboardType.CLIPBOARD,(_c,text)=>resolve(text)));
         const settings = this.getSettings();
+        settings.set_double('compact-popup-scale', 1.25);
         Main.overview.hide();
         await delay(350);
         await checkIme(backend, combo, `${this.path}/icons`);
@@ -267,9 +268,10 @@ export default class NativeTest extends Extension {
                 const [notchX, notchY] = notch.actor.get_position();
                 const [draftX, draftY] = draft.get_position();
                 const [, draftHeight] = draft.get_transformed_size();
-                assert(draft.get_parent() !== notch.actor && notch.state === 'draft' &&
+                assert(draft.get_parent() !== notch.actor && notch.state === 'draft' && draft.scale_x === 1 &&
+                    draft._popupSize === 1.25 &&
                     draftY + draftHeight <= notchY && notch.editButton.mapped && mic.mapped,
-                    'the draft opens above the visible notch and fits on screen');
+                    'the scaled draft opens above the visible notch and fits on screen');
                 await dragFrom(draftX + 30, draftY + 25, -135, -72);
                 assert(draft.x < draftX - 100 && draft.y < draftY - 45 &&
                     notch.actor.x === notchX && notch.actor.y === notchY,
@@ -593,11 +595,38 @@ export default class NativeTest extends Extension {
             assert(text.selection_color_set&&text.selected_text_color_set,`${name}: themed selection colors without refinement`);
             assert(text.get_selection_color().to_string()!==text.get_selected_text_color().to_string(),`${name}: readable selection contrast`);
         }
+        assert(plain.scale_x === 1 && plain.scale_y === 1, 'The modal result dialog keeps its normal scale');
         plain.destroy();this._dialog=null;await delay(100);
+
+        const sizes = [];
+        for (const size of [0.75, 1, 2]) {
+            const preview = new CompactResultPopup('Sample text', null, () => {}, () => {}, null, null);
+            this._dialog = preview;
+            preview.setPopupSize(size);
+            preview.open();
+            await delay(80);
+            const [width, height] = preview.get_transformed_size();
+            assert(preview.scale_x === 1 && preview.scale_y === 1 &&
+                width === preview.width && height === preview.height,
+                `The ${size}× popup lays out at its final size without a transform`);
+            assert(preview.x + width <= 1280 && preview.y + height <= 1024,
+                `The ${size}× popup stays inside the monitor`);
+            sizes.push({
+                font: preview._label.get_theme_node().get_font().get_size(),
+                icon: preview._actionButtons[1].get_child().width,
+                width,
+            });
+            preview.destroy();
+            this._dialog = null;
+        }
+        for (const property of ['font', 'icon', 'width'])
+            assert(sizes[0][property] < sizes[1][property] && sizes[1][property] < sizes[2][property],
+                `Popup scale changes the native ${property} size`);
 
         let closedCompact=false;
         const compact=new CompactResultPopup('Short result',()=>{},()=>{},()=>{},null,()=>{closedCompact=true;},
             'Original text',false,{modelLabel:'Groq · test-model',iconsPath:this.path+'/icons',run:async()=>'Refined popup result',destroy(){}});
+        compact.setPopupSize(1.25);
         compact.dismissOutside=true;
         compact.selectionAnchor={x:220,y:190};
         await moveTo(890,620);
@@ -684,14 +713,17 @@ export default class NativeTest extends Extension {
         assert(closedCompact,'Outside click closes compact preview when enabled');
         const persistent=new CompactResultPopup('Keep open',()=>{},()=>{},()=>{},null,()=>{this._dialog=null;},
             'Original',false,{iconsPath:this.path+'/icons',destroy(){}});
+        persistent.setPopupSize(1.25);
         persistent.sourceFrame={x:180,y:230,width:860,height:400};
         persistent.blurBackground=Number.parseInt(Config.PACKAGE_VERSION,10)===51;
         this._dialog=persistent;persistent.open();await delay(100);
-        assert(Math.abs(persistent.x+persistent.width/2-610)<=1&&Math.abs(persistent.y+persistent.height/2-430)<=1,
-            'Compact popup without a selection anchor centers in its source window');
+        const [popupWidth, popupHeight] = persistent.get_transformed_size();
+        assert(Math.abs(persistent.x + popupWidth / 2 - 610) <= 1 && Math.abs(persistent.y + popupHeight / 2 - 430) <= 1,
+            'The scaled popup without a selection anchor centers in its source window');
         if(persistent.blurBackground){
             const blur=persistent._blurSurface;
-            assert(blur?.get_effects()[0] instanceof Shell.BlurEffect,'Opt-in compact popup uses native backdrop blur');
+            assert(blur?.get_effects()[0] instanceof Shell.BlurEffect && blur.scale_x === 1,
+                'The backdrop uses native size with the compact popup');
             const copy=persistent._actionButtons[1];
             assert(copy.get_theme_node().get_background_color().alpha===0&&
                 persistent._replaceButton.get_theme_node().get_background_color().alpha===0,
@@ -728,8 +760,11 @@ export default class NativeTest extends Extension {
             persistent._placePopup();await delay(100);
             assert(blur.x===blurX+30&&blur.y===blurY+24,'Backdrop follows a moved popup');
             persistent._toggleExpanded({});await delay(100);
-            assert(persistent.width-blur.width===12*St.ThemeContext.get_for_stage(global.stage).scale_factor,
-                'Backdrop follows popup resizing');
+            const [expandedWidth] = persistent.get_transformed_size();
+            const [blurWidth] = blur.get_transformed_size();
+            const inset = 12 * St.ThemeContext.get_for_stage(global.stage).scale_factor * persistent._popupSize;
+            assert(Math.abs(expandedWidth - blurWidth - inset) <= 1.5,
+                `Backdrop follows popup resizing (${expandedWidth} − ${blurWidth}, expected ${inset})`);
         }
         await moveTo(12,400);
         pointer.notify_button(time(),1,Clutter.ButtonState.PRESSED);await delay(50);
@@ -822,13 +857,14 @@ export default class NativeTest extends Extension {
         action._hideFloatingButton=()=>{};action._clearPointerFeedback=()=>{};
         action._showFeedback=(message,state)=>{if(state==='error')throw new Error(message);};
         action._setIcon=()=>{};
-        action._settings={get_boolean:key=>key==='preview-results',get_string:key=>key==='provider'?'ollama':key==='custom-providers'?'[]':''};
+        action._settings={get_boolean:key=>key==='preview-results',get_double:key=>settings.get_double(key),
+            get_string:key=>key==='provider'?'ollama':key==='custom-providers'?'[]':''};
         let transformed=false;
         action._client={transform:async text=>{assert(text==='Native action input','Correct action receives captured selection');transformed=true;return 'Native corrected output';}};
         clipboard.set_text(St.ClipboardType.PRIMARY,'Native action input');
         await delay(100);
         await action._run('correct');await delay(100);
-        assert(transformed&&action._previewDialog&&action._previewDialog._label.get_text()==='Native corrected output',
+        assert(transformed&&action._previewDialog?.scale_x===1&&action._previewDialog._label.get_text()==='Native corrected output',
             'Correct action: selection to AI result opens the real preview');
         action._previewDialog.destroy();
         action._previewDialog=null;
@@ -844,7 +880,8 @@ export default class NativeTest extends Extension {
         try{
             await action._run('ask', null, null, {}, true);
             const askPopup=action._previewDialog;this._dialog=askPopup;await delay(100);
-            assert(askPopup instanceof CompactResultPopup&&!action._askDialog&&askPopup._refineRow.visible&&
+            assert(askPopup instanceof CompactResultPopup&&askPopup.scale_x===1&&askPopup._popupSize===1.25&&
+                !action._askDialog&&askPopup._refineRow.visible&&
                 askPopup._includeSelection.checked&&!askPopup._replaceButton.visible,
                 'Compact Ask opens a single popup with a focused composer and selection enabled');
             const contextToggle=askPopup._includeSelection;

@@ -77,7 +77,7 @@ class PopupSurface extends St.BoxLayout {
     }
 
     _makeCompactIcon(asset, fallback) {
-        const icon = new St.Icon({icon_size: 18});
+        const icon = new St.Icon();
         this._setCompactIcon(icon, asset, fallback);
         return icon;
     }
@@ -105,6 +105,11 @@ class PopupSurface extends St.BoxLayout {
 
     setInitialKeyFocus(actor) {
         this._initialFocus = actor;
+    }
+
+    setPopupSize(size) {
+        this._popupSize = size;
+        this.set_style(`font-size: ${size}em; padding: ${14 * size}px; spacing: ${10 * size}px;`);
     }
 
     open() {
@@ -147,7 +152,7 @@ class PopupSurface extends St.BoxLayout {
 
     _addBackgroundBlur() {
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const inset = 6 * scale;
+        const inset = 6 * scale * (this._popupSize ?? 1);
         this._blurSurface = new Clutter.Actor();
         for (const [coordinate, offset] of [
             [Clutter.BindCoordinate.X, inset], [Clutter.BindCoordinate.Y, inset],
@@ -213,9 +218,9 @@ class PopupSurface extends St.BoxLayout {
         const startHeight = [this._scroll, this._divider, this._discussionScroll]
             .filter(actor => actor?.visible).reduce((height, actor) => height + actor.height / scale, 0);
         const rtl = this.get_text_direction() === Clutter.TextDirection.RTL;
-        const widthRoom = (rtl ? startX - this._monitor.x
-            : this._monitor.x + this._monitor.width - startX - this.width) / scale;
-        const heightRoom = (this._monitor.y + this._monitor.height - startY - this.height - 12) / scale;
+        const area = this._popupArea;
+        const widthRoom = (rtl ? startX - area.x : area.x + area.width - startX - this.width) / scale;
+        const heightRoom = (area.y + area.height - startY - this.height - 12) / scale;
         let lastX = pressX;
         let lastY = pressY;
         this._dragTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
@@ -246,6 +251,10 @@ class PopupSurface extends St.BoxLayout {
         return Clutter.EVENT_STOP;
     }
 
+    get _popupArea() {
+        return this.notchHost ? Main.layoutManager.getWorkAreaForMonitor(this._monitor.index) : this._monitor;
+    }
+
     _placePopup() {
         if (!this._monitor)
             return;
@@ -262,29 +271,28 @@ class PopupSurface extends St.BoxLayout {
                 centerX >= monitor.x && centerX < monitor.x + monitor.width &&
                 centerY >= monitor.y && centerY < monitor.y + monitor.height) ?? this._monitor;
         }
-        const area = notch ? Main.layoutManager.getWorkAreaForMonitor(this._monitor.index) : this._monitor;
-        const {x, y, width, height} = area;
-        const [, naturalWidth] = this.get_preferred_width(-1);
-        const [, naturalHeight] = this.get_preferred_height(naturalWidth);
+        const {x, y, width, height} = this._popupArea;
+        const [, popupWidth] = this.get_preferred_width(-1);
+        const [, popupHeight] = this.get_preferred_height(popupWidth);
         const anchor = this.selectionAnchor;
         const frame = (!this._expanded && this.sourceFrame) || this._monitor;
-        let left = frame.x + (frame.width - naturalWidth) / 2;
-        let top = frame.y + (frame.height - naturalHeight) / 2;
+        let left = frame.x + (frame.width - popupWidth) / 2;
+        let top = frame.y + (frame.height - popupHeight) / 2;
         if (!this._expanded && notchBounds) {
             const gap = 8 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
             const below = notchBounds.y + notchBounds.height + gap;
-            const above = notchBounds.y - gap - naturalHeight;
+            const above = notchBounds.y - gap - popupHeight;
             left = notchBounds.x + (notchBounds.x + notchBounds.width / 2 >= x + width / 2
-                ? notchBounds.width - naturalWidth : 0);
-            top = below + naturalHeight <= y + height - 12 || above < y + 12 ? below : above;
+                ? notchBounds.width - popupWidth : 0);
+            top = below + popupHeight <= y + height - 12 || above < y + 12 ? below : above;
         } else if (!this._expanded && anchor) {
             left = anchor.x + 12;
             const below = anchor.y + 14;
-            top = below + naturalHeight <= y + height - 12 ? below : anchor.y - naturalHeight - 10;
+            top = below + popupHeight <= y + height - 12 ? below : anchor.y - popupHeight - 10;
         }
         const position = this._dragPosition ?? {x: left, y: top};
-        this.set_position(Math.round(Math.max(x + 12, Math.min(position.x, x + width - naturalWidth - 12))),
-            Math.round(Math.max(y + 12, Math.min(position.y, y + height - naturalHeight - 12))));
+        this.set_position(Math.round(Math.max(x + 12, Math.min(position.x, x + width - popupWidth - 12))),
+            Math.round(Math.max(y + 12, Math.min(position.y, y + height - popupHeight - 12))));
     }
 });
 
@@ -330,7 +338,7 @@ class extends Base {
         if (refinement || presentation.actions?.length) {
             const icon = name => new St.Icon({
                 gicon: Gio.icon_new_for_string(`${(refinement ?? presentation).iconsPath}/plyph-${name}-symbolic.svg`),
-                icon_size: 16,
+                icon_size: this._compact ? -1 : 16,
             });
             this._resultCount = new St.Label({visible: false, y_align: Clutter.ActorAlign.CENTER,
                 style_class: 'plyph-result-count'});
@@ -538,7 +546,8 @@ class extends Base {
                 newlineKey: this._compact ? 'shift-enter' : null, canEdit: () => !this._refining});
             this._refineActivateId = this._refineEntry.clutter_text.connect('activate', () => this._refine());
             this._refineButton = new St.Button({style_class: 'icon-button plyph-refine-submit',
-                child: new St.Icon({gicon: Gio.icon_new_for_string(`${refinement.iconsPath}/plyph-submit-symbolic.svg`), icon_size: 16}),
+                child: new St.Icon({gicon: Gio.icon_new_for_string(`${refinement.iconsPath}/plyph-submit-symbolic.svg`),
+                    icon_size: this._compact ? -1 : 16}),
                 y_align: Clutter.ActorAlign.CENTER, x_expand: false, y_expand: false,
                 accessible_name: _('Submit refinement'), reactive: true, can_focus: true, track_hover: true});
             this._refineClickId = this._refineButton.connect('clicked', () => this._refine());
@@ -583,7 +592,8 @@ class extends Base {
         for (const button of this._actionButtons) {
             button.x_expand = false;
             button.y_expand = false;
-            button.set_style('padding: 6px 14px; min-width: 0; min-height: 0; border-radius: 8px;');
+            button.set_style(this._compact ? 'padding: 0.4em 0.95em; min-width: 0; min-height: 0; border-radius: 8px;'
+                : 'padding: 6px 14px; min-width: 0; min-height: 0; border-radius: 8px;');
         }
         if (refinement) {
             this._refineToggle = new St.Button({style_class: 'button flat',
@@ -638,7 +648,7 @@ class extends Base {
             this.buttonLayout.add_child(this._resizeGrip);
             this.buttonLayout.x_align = Clutter.ActorAlign.FILL;
             this.buttonLayout.x_expand = true;
-            this.buttonLayout.set_style('border-top: 1px solid rgba(128, 128, 128, 0.22); padding-top: 8px; spacing: 4px;');
+            this.buttonLayout.set_style('border-top: 1px solid rgba(128, 128, 128, 0.22); padding-top: 0.55em; spacing: 4px;');
         }
         this._replaceButton.visible = Boolean(onReplace) && !this._ask;
         if (presentation.note) {
@@ -661,7 +671,7 @@ class extends Base {
             this.setInitialKeyFocus(this._refineEntry);
             if (this._ask.hasSelection) {
                 const label = new St.Label({text: _('Include selected'), y_align: Clutter.ActorAlign.CENTER});
-                const check = new St.Icon({icon_name: 'object-select-symbolic', icon_size: 12});
+                const check = new St.Icon({icon_name: 'object-select-symbolic'});
                 const indicator = new St.Bin({
                     style_class: 'plyph-ask-check', y_align: Clutter.ActorAlign.CENTER, child: check,
                 });
@@ -943,7 +953,7 @@ class extends Base {
         message.add_child(body);
         column.add_child(message);
         if (role === 'assistant' && !loading) {
-            const icon = new St.Icon({icon_name: 'edit-copy-symbolic', icon_size: 16});
+            const icon = new St.Icon({icon_name: 'edit-copy-symbolic', icon_size: this._compact ? -1 : 16});
             const copy = new St.Button({style_class: 'icon-button flat plyph-discussion-copy',
                 accessible_name: _('Copy response'), can_focus: true,
                 x_align: Clutter.ActorAlign.START, child: icon});
@@ -1233,37 +1243,39 @@ class extends Base {
     _resizePreview() {
         if (this._compact && !this._monitor)
             return;
-        const monitor = this._monitor ?? Main.layoutManager.currentMonitor ?? Main.layoutManager.primaryMonitor;
+        const monitor = this._compact ? this._popupArea
+            : Main.layoutManager.currentMonitor ?? Main.layoutManager.primaryMonitor;
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const availableWidth = Math.max(1, (monitor.width - 96) / scale);
+        const size = this._compact ? this._popupSize ?? 1 : 1;
+        const availableWidth = Math.max(1, (monitor.width - 96 * size) / scale);
         const monitorHeight = monitor.height / scale;
         const availableHeight = Math.max(1, Math.min(monitorHeight * 0.8, monitorHeight - 64)
-            - (this._refineRow?.visible ? 220 : 160) - (this._statusScroll?.visible ? 80 : 0));
+            - ((this._refineRow?.visible ? 220 : 160) + (this._statusScroll?.visible ? 80 : 0)) * size);
         if (this._ask && this._manualSize)
             this._discussionScroll.show();
         const discussing = Boolean(this._discussionScroll?.visible);
         const text = this._label.clutter_text.get_text();
         const longestLine = text.split('\n').reduce((longest, line) => Math.max(longest, line.length), 0);
         const width = Math.min(availableWidth, this._manualSize?.width ?? (this._expanded
-            ? 1000 : this._compact ? 480 : Math.max(600, Math.min(680, longestLine * 8 + 24))));
+            ? 1000 : this._compact ? 480 : Math.max(600, Math.min(680, longestLine * 8 + 24))) * size);
         if (this._composerScroll && this._refineRow.visible)
             this._sizeComposer(width, scale);
         const manualHeight = this._manualSize
             ? Math.min(availableHeight, this._manualSize.height) : null;
         const label = this._showChanges ? this._diffLabel : this._label;
         const [, naturalHeight] = label.get_preferred_height(Math.max(1, (width - 40) * scale));
-        const naturalPreviewHeight = Math.ceil(naturalHeight / scale) + 24;
-        const minimumHeight = this._compact && !this._expanded ? 40 : 260;
-        const maximumHeight = this._compact && !this._expanded ? Math.min(200, availableHeight) : availableHeight;
+        const naturalPreviewHeight = Math.ceil(naturalHeight / scale) + 24 * size;
+        const minimumHeight = (this._compact && !this._expanded ? 40 : 260) * size;
+        const maximumHeight = this._compact && !this._expanded ? Math.min(200 * size, availableHeight) : availableHeight;
         let height = manualHeight ?? Math.min(maximumHeight, Math.max(minimumHeight, naturalPreviewHeight));
         let discussionHeight = 0;
         if (discussing && this._ask) {
             const [, naturalDiscussionHeight] = this._discussionMessages.get_preferred_height(width * scale);
             discussionHeight = manualHeight ?? (this._expanded ? availableHeight
-                : Math.min(Math.max(84, naturalDiscussionHeight / scale), 280, availableHeight));
+                : Math.min(Math.max(84 * size, naturalDiscussionHeight / scale), 280 * size, availableHeight));
         } else if (discussing) {
             const paneHeight = manualHeight ?? (this._expanded ? availableHeight : Math.min(availableHeight,
-                Math.max(100, Math.min(160, naturalPreviewHeight)) + Math.min(300, monitorHeight * 0.32) + 28));
+                Math.max(100 * size, Math.min(160 * size, naturalPreviewHeight)) + Math.min(300 * size, monitorHeight * 0.32) + 28));
             this._splitHeight = Math.max(2, paneHeight - 28);
             const minimumResult = Math.min(100, this._splitHeight * 0.4);
             const minimumDiscussion = Math.min(160, this._splitHeight * 0.5);
