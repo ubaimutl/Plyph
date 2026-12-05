@@ -49,6 +49,19 @@ The **LM Studio (local)** preset fills in `http://127.0.0.1:1234/v1`. Use **Cust
 
 **Upgrading from an older version:** Plyph imports existing configured providers automatically, keeping their provider IDs, model selections, action overrides, and keyring credentials. Services you haven't configured remain available as presets. If a provider is in use as the active provider or by an action, reassign it before deleting it.
 
+### Dictation
+
+Open the **Dictation** page in Plyph Settings and select a saved provider that supports `/audio/transcriptions`. The Groq and OpenAI presets have default transcription models. For a custom connection, enter the provider's speech-to-text model ID. Recording uses the system microphone and requires GStreamer, GstApp, and the PulseAudio GStreamer plugin.
+
+- **Dictate**. Set a shortcut, hold it while speaking, then release to transcribe. On GNOME versions without shortcut release events, press once to start and again to stop. Edit the draft and choose **Insert** or **Copy**.
+- **Edit selected text by voice**. Select text in the source app, use the separate shortcut, and say an instruction such as “Make this shorter and keep the dates.” Plyph uses the active text provider and opens a changes preview. **Replace** checks that the original window and selection still match.
+- **Apply an action**. Open **Actions** in the draft to run **Correct**, **Rewrite**, or an enabled custom action on the current draft. The arrows let you return to earlier versions.
+- **Use the mouse**. Under **Floating dictation notch**, choose a starting corner. Click **Edit selected text by voice** or the mic to start. Click the mic again to stop recording. Press and drag either button or the space between them to place the notch where you want it.
+- **Start a spoken edit beside the selection**. Open the selection toolbar and click its microphone. The recording controls and draft stay beside the selection. Keyboard dictation opens near the pointer on the source monitor.
+- **Insert automatically**. This optional setting applies to plain dictation. If focus moves to another window, Plyph opens the draft so you can copy it or explicitly choose **Insert here**. Spoken edits always open a preview.
+
+The notch shows the microphone level and transcription progress. The editable draft opens beside the notch and stays open when you move the pointer away. Drag the draft by its title bar to move it independently. Plyph keeps the audio in memory and sends it to the selected transcription provider after recording ends. Dismissing the notch during recording discards the audio.
+
 ### ChatGPT Account
 
 You can use your ChatGPT plan through Plyph without an API key or a helper process:

@@ -10,6 +10,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import PlyphExtension from './subject.js';
 import {AiClient} from './ai.js';
 import {SelectionCapture} from './shell/selectionCapture.js';
+import {Dictation} from './shell/dictation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {FloatingToolbar} from './shell/floatingToolbar.js';
 import {ResultDialog, CompactResultPopup, AskDialog, ErrorDialog} from './shell/dialogs.js';
@@ -33,6 +34,54 @@ export default class NativeTest extends Extension {
         };
         const clipboard=St.Clipboard.get_default();
         const read=()=>new Promise(resolve=>clipboard.get_text(St.ClipboardType.CLIPBOARD,(_c,text)=>resolve(text)));
+        const settings = this.getSettings();
+        Main.overview.hide();
+        await delay(350);
+        assert(Main.actionMode === Shell.ActionMode.NORMAL, 'desktop is ready for the dictation shortcut');
+        settings.set_strv('dictation-shortcut', ['<Control><Shift>F9']);
+        const dictation = new Dictation(settings, {
+            canStart: () => true,
+            onResult: () => {},
+            onError: message => { throw new Error(message); },
+        });
+        try {
+            let finished = 0;
+            dictation._start = (mode, trigger, mask) => {
+                const monitor = Main.layoutManager.primaryMonitor;
+                const session = {mode, trigger, phase: 'recording', monitor,
+                    anchor: {monitor: monitor.index, x: monitor.x + 400, y: monitor.y + 120},
+                    cancellable: new Gio.Cancellable(), mask};
+                dictation._session = session;
+                dictation._showIndicator(session, 'Listening…');
+            };
+            dictation._finish = () => {
+                finished++;
+                dictation._cancel();
+            };
+            await delay(100);
+            const press = () => {
+                for (const key of [Clutter.KEY_Control_L, Clutter.KEY_Shift_L, Clutter.KEY_F9])
+                    keyboard.notify_keyval(time(), key, Clutter.KeyState.PRESSED);
+            };
+            const release = () => {
+                for (const key of [Clutter.KEY_F9, Clutter.KEY_Shift_L, Clutter.KEY_Control_L])
+                    keyboard.notify_keyval(time(), key, Clutter.KeyState.RELEASED);
+            };
+            press();
+            await delay(120);
+            assert(dictation.active && dictation._notch.actor.visible &&
+                dictation._notch.bars.length === 5, 'dictation shortcut shows a recording notch');
+            if (Meta.KeyBindingFlags.TRIGGER_RELEASE)
+                assert((global.get_pointer()[2] & dictation._session.mask) === dictation._session.mask,
+                    'held modifiers match the dictation binding');
+            release();
+            await delay(120);
+            if (!Meta.KeyBindingFlags.TRIGGER_RELEASE)
+                await combo(Clutter.KEY_Control_L, Clutter.KEY_Shift_L, Clutter.KEY_F9);
+            assert(!dictation.active && finished === 1, 'dictation shortcut stops the recording once');
+        } finally {
+            dictation.destroy();
+        }
         if (GLib.find_program_in_path('firefox')) {
         const selection=global.display.get_selection();
         const moveTo=async(x,y)=>{for(let attempt=0;attempt<6;attempt++){const [px,py]=global.get_pointer();pointer.notify_relative_motion(time(),x-px,y-py);await delay(60);}};
@@ -53,6 +102,178 @@ export default class NativeTest extends Extension {
             assert(Boolean(win),'Firefox test page opens');
             win.activate(global.get_current_time());await delay(300);
             assert(global.display.focus_window===win,'Firefox test page has focus');
+            const dictationPreview = Object.create(PlyphExtension.prototype);
+            Object.defineProperty(dictationPreview, 'path', {value: this.path});
+            Object.assign(dictationPreview, {_settings: settings, _clipboard: clipboard,
+                _hideFloatingButton() {}, _showFeedback() {}, _delay: async ms => { await delay(ms); return true; }});
+            let insertion;
+            dictationPreview._replace = async (...args) => { insertion = args; return true; };
+            const spoken = [];
+            const voiceErrors = [];
+            const fakeWave = {};
+            settings.set_string('custom-providers', JSON.stringify([{id: 'custom:speech', name: 'Speech fixture',
+                model: '', url: 'http://localhost:1234/v1'}]));
+            settings.set_string('dictation-provider', 'custom:speech');
+            settings.set_string('dictation-model', 'speech-test');
+            settings.set_string('dictation-mouse-controls', 'bottom-right');
+            const voice = new Dictation(settings, {
+                canStart: () => !dictationPreview._previewDialog,
+                readSelection: async window => ({text: window === win ? 'Original selection' : '', primaryText: null}),
+                editText: async (text, instruction) => {
+                    spoken.push([text, instruction]);
+                    return 'Shorter selection';
+                },
+                onResult: (text, session) => dictationPreview._finishDictation(text, session),
+                onError: message => voiceErrors.push(message),
+                loadAudio: async () => ({
+                    MAX_RECORDING_SECONDS: 90,
+                    Microphone: class {
+                        read() { return 0.7; }
+                        finish() { return fakeWave; }
+                        stop() {}
+                    },
+                    transcribe: async (_settings, profile, model, wave) => {
+                        await delay(70);
+                        assert(profile.id === 'custom:speech' && model === 'speech-test' && wave === fakeWave,
+                            'the recorded audio reaches the selected speech provider');
+                        return 'Recorded draft';
+                    },
+                }),
+            });
+            dictationPreview._dictation = voice;
+            const clickActor = async actor => {
+                const [x, y] = actor.get_transformed_position();
+                const [width, height] = actor.get_transformed_size();
+                await moveTo(x + width / 2, y + height / 2);
+                const [px, py] = global.get_pointer();
+                const picked = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+                assert(actor.contains(picked), `mouse control can be picked at ${px},${py} for ${x},${y} ${width}×${height}: ${picked}`);
+                pointer.notify_button(time(), 1, Clutter.ButtonState.PRESSED);
+                await delay(30);
+                pointer.notify_button(time(), 1, Clutter.ButtonState.RELEASED);
+                await delay(120);
+            };
+            const dragFrom = async (x, y, dx, dy) => {
+                await moveTo(x, y);
+                pointer.notify_button(time(), 1, Clutter.ButtonState.PRESSED);
+                await delay(60);
+                await moveTo(x + dx, y + dy);
+                pointer.notify_button(time(), 1, Clutter.ButtonState.RELEASED);
+                await delay(120);
+            };
+            let idleRefreshes = 0;
+            try {
+                Main.layoutManager.panelBox.hide();
+                await delay(100);
+                const notch = voice._notch;
+                const mic = notch.button;
+                assert(notch.actor.visible && notch.actor.get_parent() !== Main.layoutManager.panelBox &&
+                    notch.editButton.mapped && mic.mapped, 'both notch buttons are available with the panel hidden');
+                const [micX, micY] = mic.get_transformed_position();
+                await clickActor(mic);
+                await delay(120);
+                const [stopX, stopY] = mic.get_transformed_position();
+                assert(voice.active && mic.accessible_name === 'Stop recording' &&
+                    Math.abs(micX - stopX) <= 1 && Math.abs(micY - stopY) <= 1,
+                    `the microphone becomes Stop without moving the button (${voice.active}, ${mic.accessible_name}, ${micX},${micY} → ${stopX},${stopY})`);
+                assert(global.display.focus_window === win, 'clicking the microphone preserves the source window');
+                await clickActor(mic);
+                await delay(160);
+                const draft = dictationPreview._previewDialog;
+                assert(draft._replaceButton.label === 'Insert', 'dictation preview offers Insert in the source window');
+                const [notchX, notchY] = notch.actor.get_position();
+                const [draftX, draftY] = draft.get_position();
+                const [, draftHeight] = draft.get_transformed_size();
+                assert(draft.get_parent() !== notch.actor && notch.state === 'draft' &&
+                    draftY + draftHeight <= notchY && notch.editButton.mapped && mic.mapped,
+                    'the draft opens above the visible notch and fits on screen');
+                await dragFrom(draftX + 30, draftY + 25, -135, -72);
+                assert(draft.x < draftX - 100 && draft.y < draftY - 45 &&
+                    notch.actor.x === notchX && notch.actor.y === notchY,
+                    'dragging the draft header moves the draft without moving the notch');
+                await moveTo(100, 200);
+                assert(dictationPreview._previewDialog === draft && notch.state === 'draft',
+                    'the draft stays open when the pointer leaves');
+                draft._label.clutter_text.set_text('Edited draft');
+                draft._presentation.runAction = async (action, text) => {
+                    assert(action.mode === 'rewrite' && text === 'Edited draft', 'actions receive the current edited draft');
+                    return 'Action result';
+                };
+                await clickActor(draft._draftActionsButton);
+                const rewrite = draft._draftActionsList.get_child().get_children()[1];
+                rewrite.emit('clicked', 1);
+                await delay(120);
+                assert(draft._label.clutter_text.get_text() === 'Action result', 'the action result appears in the draft');
+                draft._previousButton.emit('clicked', 1);
+                assert(draft._label.clutter_text.get_text() === 'Edited draft', 'the original draft remains in history');
+                draft._replaceButton.emit('clicked', 1);
+                assert(insertion?.[0] === 'Edited draft' && insertion[3] === win && insertion[5],
+                    'dictation inserts the edited draft with the original-window check');
+                await delay(1150);
+                const selectionToolbar = new FloatingToolbar(Gio.icon_new_for_string(`${this.path}/icons/plyph-symbolic.svg`),
+                    () => [], () => {}, () => {}, () => {}, settings, `${this.path}/icons`, button => {
+                        voice.startSelection(button, win);
+                        selectionToolbar.hide();
+                    });
+                Main.layoutManager.addTopChrome(selectionToolbar);
+                selectionToolbar.set_position(390, 270);
+                selectionToolbar.toggleExpanded();
+                await delay(190);
+                const voiceButton = selectionToolbar._actionsBox.get_children()[0];
+                assert(voiceButton.accessible_name === 'Edit selected text by voice', 'the selection toolbar offers spoken editing');
+                await clickActor(voiceButton);
+                selectionToolbar.destroy();
+                assert(voice.active && voice._session.trigger === 'selection' && notch.anchor.x < 530,
+                    'spoken recording starts beside the selection toolbar');
+                await clickActor(mic);
+                await delay(140);
+                const edit = dictationPreview._previewDialog;
+                assert(spoken[0]?.[0] === 'Original selection' && spoken[0]?.[1] === 'Recorded draft' &&
+                    edit._replaceButton.label === 'Replace' && edit._original === 'Original selection' &&
+                    edit.y > notch.actor.y + notch.actor.height,
+                    'spoken edit uses the selection and transcript and offers a changes preview');
+                dictationPreview._readVoiceSelection = async () => ({text: 'Different selection', primaryText: null});
+                insertion = null;
+                edit._replaceButton.emit('clicked', 1);
+                await delay(320);
+                assert(!insertion && !dictationPreview._previewDialog._replaceButton.visible,
+                    'a changed selection keeps the spoken edit as a copyable draft');
+                dictationPreview._previewDialog._finish();
+                const moved = {mode: 'dictate', window: {}, monitor: Main.layoutManager.primaryMonitor,
+                    canTargetSource: () => false, isCurrent: () => true};
+                settings.set_boolean('dictation-insert-automatically', true);
+                insertion = null;
+                await dictationPreview._finishDictation('Moved draft', moved);
+                assert(!insertion && dictationPreview._previewDialog._replaceButton.label === 'Insert here',
+                    'automatic insertion stops after a window switch and the draft offers explicit insertion');
+                dictationPreview._previewDialog._finish();
+                await dictationPreview._finishDictation('Automatic draft', {...moved, window: win, canTargetSource: () => true});
+                assert(insertion?.[0] === 'Automatic draft' && !dictationPreview._previewDialog,
+                    'automatic insertion succeeds in the original window without a preview');
+                voice._dismiss();
+                await delay(100);
+                const [x, y] = mic.get_transformed_position();
+                await dragFrom(x + 12, y + 12, -510, -360);
+                const [pinMonitor, pinX, pinY] = settings.get_value('dictation-notch-position').deep_unpack();
+                assert(!voice.active && notch.actor.x < x - 400 &&
+                    pinMonitor === Main.layoutManager.primaryIndex && pinX > 0 && pinX < 1 && pinY > 0 && pinY < 1,
+                    'dragging the microphone moves and pins the notch without starting a recording');
+                assert(voiceErrors.length === 0, 'dictation and voice editing complete without errors');
+                await dictationPreview._finishDictation('Open draft during teardown', moved);
+                assert(dictationPreview._previewDialog === voice._draft && notch.state === 'draft',
+                    'the draft is open before dictation teardown');
+                const setNotchState = notch.setState.bind(notch);
+                notch.setState = (state, ...args) => {
+                    if (state === 'idle')
+                        idleRefreshes++;
+                    setNotchState(state, ...args);
+                };
+            } finally {
+                voice.destroy();
+                Main.layoutManager.panelBox.show();
+            }
+            assert(!dictationPreview._previewDialog && !voice._draft && !voice._notch && idleRefreshes === 0,
+                'dictation teardown releases the draft and notch without restoring the idle notch');
             await delay(500);
             const rect=win.get_frame_rect();
             await moveTo(rect.x+rect.width/2,rect.y+rect.height/2);

@@ -81,7 +81,7 @@ for (const version of versions) {
             e.enable();
             assert.equal(e._keyboard, shell.keyboard);
             assert.deepEqual([...shell.bindings.keys()].sort(),
-                ['actions-shortcut', 'ask-shortcut', 'correct-shortcut', 'rewrite-shortcut']);
+                ['actions-shortcut', 'ask-shortcut', 'correct-shortcut', 'dictation-shortcut', 'rewrite-shortcut', 'voice-edit-shortcut']);
             const calls = [];
             e._run = mode => calls.push(mode);
             shell.bindings.get('correct-shortcut')();

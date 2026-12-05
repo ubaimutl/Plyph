@@ -9,7 +9,7 @@ import * as Config from 'resource:///org/gnome/Shell/Extensions/js/misc/config.j
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {ACTION_ICONS, readActions, writeActions} from './actions.js';
 import {abortModelRequests, fetchModels} from './models.js';
-import {listProviders, providerLabels, readProviders, migrateProviders, validateProvider, validateHeaders, REASONING_EFFORTS, resolveProvider, providerModel, setProviderModel, providerReferences, PROVIDER_PRESETS} from './providers.js';
+import {listProviders, providerLabels, readProviders, migrateProviders, validateProvider, validateHeaders, REASONING_EFFORTS, resolveProvider, providerModel, defaultDictationModel, setProviderModel, providerReferences, PROVIDER_PRESETS} from './providers.js';
 import {migrateProviderSettings, deleteProvider, getApiKey, setApiKey, getProviderHeaders, saveProviderConnection} from './secrets.js';
 import {ChatGPTClient} from './chatgpt.js';
 
@@ -317,6 +317,59 @@ export default class PlyphPreferences extends ExtensionPreferences {
         actionsPage.add(this._quickActionsGroup);
         actionsPage.add(actions);
         actionsPage.add(runPrompt);
+        const dictationPage = new Adw.PreferencesPage({
+            title: _('Dictation'),
+            icon_name: 'audio-input-microphone-symbolic',
+        });
+        const dictation = new Adw.PreferencesGroup({
+            title: _('Speech recognition'),
+            description: _('Recordings are sent to the selected transcription provider. Plyph uses your text provider for spoken edits and the provider configured for each transcript action.'),
+        });
+        const dictationProvider = new Adw.ComboRow({title: _('Transcription provider')});
+        dictation.add(dictationProvider);
+        const dictationModel = entry(dictation, settings, 'dictation-model', _('Transcription model'));
+        const dictationProviders = () => readProviders(settings);
+        const updateDictationModel = () => {
+            const profile = dictationProviders().find(item => item.id === settings.get_string('dictation-provider'));
+            dictationModel.sensitive = Boolean(profile);
+            const model = profile && defaultDictationModel(profile);
+            dictationModel.title = model
+                ? format(_('Transcription model (default: %s)'), model)
+                : _('Transcription model');
+        };
+        this._bindProviderSelector(dictationProvider, settings, 'dictation-provider', true, updateDictationModel,
+            dictationProviders, _('Off'));
+        updateDictationModel();
+        dictationPage.add(dictation);
+
+        const dictationControls = new Adw.PreferencesGroup({
+            title: _('Recording controls'),
+            description: _('Hold a shortcut to record. On older GNOME versions, press it again to stop.'),
+        });
+        this._shortcutRow(dictationControls, settings, 'dictation-shortcut', _('Dictate'));
+        this._shortcutRow(dictationControls, settings, 'voice-edit-shortcut', _('Edit selected text by voice'));
+        const mousePositions = ['off', 'bottom-left', 'bottom-right', 'top-left', 'top-right'];
+        const mouseControls = new Adw.ComboRow({
+            title: _('Floating dictation notch'),
+            subtitle: _('Choose a starting corner, then drag the notch where you want it.'),
+            model: Gtk.StringList.new([_('Off'), _('Bottom left'), _('Bottom right'), _('Top left'), _('Top right')]),
+            selected: mousePositions.indexOf(settings.get_string('dictation-mouse-controls')),
+        });
+        mouseControls.connect('notify::selected', () => {
+            settings.reset('dictation-notch-position');
+            settings.set_string('dictation-mouse-controls', mousePositions[mouseControls.selected] ?? 'off');
+        });
+        dictationControls.add(mouseControls);
+        dictationPage.add(dictationControls);
+
+        const insertion = new Adw.PreferencesGroup({title: _('After dictating')});
+        const autoInsert = new Adw.SwitchRow({
+            title: _('Insert dictation automatically'),
+            subtitle: _('Insert plain dictation directly into the original window. Spoken edits always open a preview.'),
+        });
+        settings.bind('dictation-insert-automatically', autoInsert, 'active', Gio.SettingsBindFlags.DEFAULT);
+        insertion.add(autoInsert);
+        dictationPage.add(insertion);
 
         const capture = new Adw.PreferencesGroup({
             title: _('Selection capture'),
@@ -546,6 +599,7 @@ export default class PlyphPreferences extends ExtensionPreferences {
             return false;
         });
         window.add(actionsPage);
+        window.add(dictationPage);
         window.add(promptsPage);
         window.add(advancedPage);
         migrateProviderSettings(settings, cancellable).catch(error => {
@@ -556,14 +610,15 @@ export default class PlyphPreferences extends ExtensionPreferences {
         });
     }
 
-    _bindProviderSelector(row, settings, key, optional, changed) {
+    _bindProviderSelector(row, settings, key, optional, changed, getChoices = listProviders,
+        emptyLabel = _('Use active provider')) {
         let ids = [];
         let updating = false;
         const refresh = () => {
             updating = true;
-            const choices = listProviders(settings);
+            const choices = getChoices(settings);
             ids = [...(optional ? [''] : []), ...choices.map(item => item.id)];
-            const names = [...(optional ? [_('Use active provider')] : []), ...providerLabels(choices)];
+            const names = [...(optional ? [emptyLabel] : []), ...providerLabels(choices)];
             const current = settings.get_string(key);
             if (!ids.includes(current)) {
                 ids.push(current);

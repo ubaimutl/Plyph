@@ -20,10 +20,13 @@ test('native Shell clipboard, text selection, divider dragging and Ask validatio
             cpSync(join(root, file), join(extension, file));
         cpSync(join(root, 'icons'), join(extension, 'icons'), {recursive: true});
         cpSync(join(root, 'shell'), join(extension, 'shell'), {recursive: true});
+        cpSync(join(root, 'schemas'), join(extension, 'schemas'), {recursive: true});
+        execFileSync('glib-compile-schemas', ['--strict', join(extension, 'schemas')]);
         cpSync(join(root, 'stylesheet.css'), join(extension, 'stylesheet.css'));
         writeFileSync(join(extension, 'metadata.json'), JSON.stringify({
             uuid: 'plyph-native@local', name: 'Plyph native test',
             description: 'Isolated test harness', 'shell-version': [version], 'gettext-domain': 'plyph',
+            'settings-schema': 'org.gnome.shell.extensions.ai-autocorrect',
         }));
         writeFileSync(join(extension, 'subject.js'), readFileSync(join(root, 'extension.js'), 'utf8'));
         cpSync(join(__dirname, 'native/extension.js'), join(extension, 'extension.js'));
@@ -35,6 +38,7 @@ gsettings set org.gnome.shell enabled-extensions "['plyph-native@local']"
 gsettings set org.gnome.shell disable-user-extensions false
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '${version}'
 gsettings set org.gnome.desktop.interface enable-animations false
+gsettings set org.gnome.desktop.interface enable-hot-corners false
 exec gnome-shell --headless --wayland --no-x11 --virtual-monitor=1280x1024 >"$PLYPH_NATIVE_LOG" 2>&1
 `);
         let failure;

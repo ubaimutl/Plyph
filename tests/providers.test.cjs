@@ -56,9 +56,10 @@ test('migration retries merge without duplicates or overwriting edits, then neve
 
 test('missing provider fails explicitly after migration, and deletion names all references', () => {
     const {context: c, settings: s, values} = setup({'prompt-run-provider': 'groq',
+        'dictation-provider': 'groq',
         'custom-actions': JSON.stringify([{id: 'a', name: 'My action', prompt: 'Explain', provider: 'groq'}])});
     c.migrateProviders(s, [], true);
-    assert.throws(() => c.removeProvider(s, 'groq'), /Active provider, Run selected prompt, My action/);
+    assert.throws(() => c.removeProvider(s, 'groq'), /Active provider, Run selected prompt, Dictation, My action/);
     values['custom-providers'] = '[]';
     assert.throws(() => c.resolveProvider(s, 'groq'), /no longer exists/);
     assert.throws(() => c.providerModel(s, 'custom:deleted'), /no longer exists/);

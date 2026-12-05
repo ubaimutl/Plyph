@@ -7,7 +7,7 @@ import St from 'gi://St';
 
 export const FloatingToolbar = GObject.registerClass(
 class FloatingToolbar extends St.BoxLayout {
-    _init(gicon, getActions, onAction, onMore, onExpandedChanged, settings, iconDirectory) {
+    _init(gicon, getActions, onAction, onMore, onExpandedChanged, settings, iconDirectory, onVoiceEdit = null) {
         super._init({
             style_class: 'plyph-floating-toolbar',
             reactive: true,
@@ -22,6 +22,7 @@ class FloatingToolbar extends St.BoxLayout {
         this._getActions = getActions;
         this._onAction = onAction;
         this._onMore = onMore;
+        this._onVoiceEdit = onVoiceEdit;
         this._onExpandedChanged = onExpandedChanged;
         this._settings = settings;
         this._toolbarIcons = Object.fromEntries(
@@ -221,6 +222,17 @@ class FloatingToolbar extends St.BoxLayout {
                 this._onAction(action);
             });
             this._actionsBox.add_child(btn);
+        }
+
+        if (this._onVoiceEdit && this._settings.get_string('dictation-provider')) {
+            const voiceEdit = new St.Button({
+                style_class: 'plyph-floating-action-btn flat', accessible_name: _('Edit selected text by voice'),
+                reactive: true, can_focus: true, track_hover: true,
+                child: new St.Icon({icon_name: 'audio-input-microphone-symbolic',
+                    style_class: 'plyph-floating-action-icon', y_align: Clutter.ActorAlign.CENTER}),
+            });
+            voiceEdit.connect('clicked', () => this._onVoiceEdit(voiceEdit));
+            this._actionsBox.add_child(voiceEdit);
         }
 
         const moreBtn = new St.Button({

@@ -93,6 +93,16 @@
     <key name="variable-tone" type="s"><default>'professional'</default></key>
     <key name="variable-style" type="s"><default>'clear and concise'</default></key>
     <key name="ask-shortcut" type="as"><default>[]</default></key>
+    <key name="dictation-shortcut" type="as"><default>[]</default></key>
+    <key name="voice-edit-shortcut" type="as"><default>[]</default></key>
+    <key name="dictation-provider" type="s"><default>''</default></key>
+    <key name="dictation-model" type="s"><default>''</default></key>
+    <key name="dictation-insert-automatically" type="b"><default>false</default></key>
+    <key name="dictation-mouse-controls" type="s">
+      <choices><choice value="off"/><choice value="bottom-left"/><choice value="bottom-right"/><choice value="top-left"/><choice value="top-right"/></choices>
+      <default>'off'</default>
+    </key>
+    <key name="dictation-notch-position" type="(idd)"><default>(-1, 0.0, 0.0)</default></key>
     <key name="correct-shortcut" type="as"><default>[]</default></key>
     <key name="rewrite-shortcut" type="as"><default>[]</default></key>
     <key name="actions-shortcut" type="as"><default>[]</default></key>

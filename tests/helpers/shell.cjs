@@ -236,8 +236,9 @@ function createShell(version) {
     const uiGroup = new Actor();
     const panel = new Actor();
     const Main = {
-        overview, uiGroup,
-        layoutManager: {uiGroup, currentMonitor: {x: 0, y: 0, width: 1920, height: 1080}, monitors: []},
+        overview, uiGroup, sessionMode: new Signals(),
+        layoutManager: Object.assign(new Signals(),
+            {uiGroup, currentMonitor: {x: 0, y: 0, width: 1920, height: 1080}, monitors: []}),
         panel: {addToStatusArea: (_uuid, actor) => panel.add_child(actor)},
         wm: {
             addKeybinding(name, _settings, _flags, _mode, callback) {

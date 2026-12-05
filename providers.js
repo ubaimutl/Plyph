@@ -217,6 +217,14 @@ export function providerModel(settings, id) {
     return info.url !== undefined ? info.model : settings.get_string(`${id}-model`);
 }
 
+export function defaultDictationModel(profile) {
+    if (profile.adapter === 'groq')
+        return 'whisper-large-v3-turbo';
+    if (profile.adapter === 'openai')
+        return 'gpt-4o-mini-transcribe';
+    return '';
+}
+
 export function saveProvider(settings, profile) {
     const value = validateProvider(profile, false);
     const profiles = readProviders(settings);
@@ -243,6 +251,8 @@ export function providerReferences(settings, id) {
         references.push(_('Active provider'));
     if (settings.get_string('prompt-run-provider') === id)
         references.push(_('Run selected prompt'));
+    if (settings.get_string('dictation-provider') === id)
+        references.push(_('Dictation'));
     for (const action of readActions(settings)) {
         if (action.provider === id)
             references.push(action.name);
