@@ -50,7 +50,7 @@ export default class PlyphExtension extends Extension {
         this._undo = null;
         this._undoClearId = null;
         this._pendingDelays = new Map();
-        this._pendingClipboardReads = new Set();
+        this._pendingClipboardReads = new Map();
         this._selectionCapture = new SelectionCapture();
         this._settings = this.getSettings();
         this._providerMigration = new Gio.Cancellable();
@@ -62,9 +62,9 @@ export default class PlyphExtension extends Extension {
         this._client = new AiClient(this._settings);
         this._clipboard = St.Clipboard.get_default();
         this._selectionCapture.watchImages(global.display.get_selection(),
-            () => this._settings?.get_boolean('preserve-clipboard'));
+            () => this._settings.get_boolean('preserve-clipboard'));
         this._preserveClipboardChangedId = this._settings.connect('changed::preserve-clipboard', () =>
-            this._selectionCapture?.clearImageCache());
+            this._selectionCapture.clearImageCache());
         const backend = SHELL_MAJOR >= 51
             ? global.stage.context.get_backend()
             : Clutter.get_default_backend();
@@ -128,11 +128,10 @@ export default class PlyphExtension extends Extension {
     disable() {
         this._settings.disconnect(this._preserveClipboardChangedId);
         this._preserveClipboardChangedId = null;
-        this._selectionCapture?.destroy();
+        this._selectionCapture.destroy();
         this._selectionCapture = null;
-        for (const finish of this._pendingClipboardReads)
+        for (const finish of this._pendingClipboardReads.values())
             finish('');
-        this._pendingClipboardReads.clear();
         this._pendingClipboardReads = null;
         this._providerMigration?.cancel();
         this._providerMigration = null;
@@ -1380,35 +1379,26 @@ export default class PlyphExtension extends Extension {
 
     _getClipboardText(type) {
         const clipboard = this._clipboard;
+        const pending = this._pendingClipboardReads;
+        if (!clipboard || !pending)
+            return Promise.resolve('');
+
+        pending.get(type)?.('');
         return new Promise(resolve => {
-            const pending = this._pendingClipboardReads;
-            if (!clipboard || !pending) {
-                resolve('');
-                return;
-            }
-            let finished = false;
-            let timer = null;
             const finish = text => {
-                if (finished)
+                if (pending.get(type) !== finish)
                     return;
-                finished = true;
-                if (timer)
-                    GLib.Source.remove(timer);
-                timer = null;
-                pending.delete(finish);
+                GLib.Source.remove(id);
+                pending.delete(type);
                 resolve(text ?? '');
             };
-            pending.add(finish);
-            timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
-                timer = null;
-                finish('');
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+                pending.delete(type);
+                resolve('');
                 return GLib.SOURCE_REMOVE;
             });
-            try {
-                clipboard.get_text(type, (_clipboard, text) => finish(text));
-            } catch (_error) {
-                finish('');
-            }
+            pending.set(type, finish);
+            clipboard.get_text(type, (_clipboard, text) => finish(text));
         });
     }
 
