@@ -372,6 +372,12 @@
   background-color: #f0f0f2;
 }
 
+.plyph-compact-result .modal-dialog-headline,
+.plyph-compact-result .button,
+.plyph-compact-result StEntry {
+  font-size: 1em;
+}
+
 .plyph-floating-toolbar.plyph-surface-dark {
   background-color: #252529;
   color: #f4f4f6;
@@ -448,7 +454,7 @@
 .plyph-compact-result .plyph-compact-model {
   color: rgba(245, 245, 246, 0.74);
   font-size: 0.9em;
-  max-width: 205px;
+  max-width: 14em;
 }
 
 .plyph-compact-result.plyph-surface-light .plyph-compact-model {
@@ -456,9 +462,9 @@
 }
 
 .plyph-compact-result .plyph-compact-tool {
-  min-width: 20px;
-  min-height: 20px;
-  padding: 5px;
+  min-width: 1.35em;
+  min-height: 1.35em;
+  padding: 0.34em;
   margin: 2px;
   border-radius: 7px;
   color: inherit;
@@ -478,7 +484,17 @@
 
 .plyph-compact-result .plyph-compact-tool StIcon,
 .plyph-compact-result .plyph-compact-close StIcon {
-  icon-size: 18px;
+  icon-size: 1.25em;
+}
+
+.plyph-compact-result .plyph-discussion-copy StIcon,
+.plyph-compact-result .plyph-result-nav StIcon,
+.plyph-compact-result .plyph-refine-submit StIcon {
+  icon-size: 1.1em;
+}
+
+.plyph-compact-result .plyph-ask-check StIcon {
+  icon-size: 0.9em;
 }
 
 .plyph-compact-result.plyph-surface-light .plyph-compact-tool StIcon,
@@ -628,7 +644,7 @@
   background-image: none;
   border: none;
   box-shadow: none;
-  padding: 6px 12px;
+  padding: 0.4em 0.8em;
   color: #f5f5f6;
 }
 
@@ -668,6 +684,10 @@
 }
 
 .plyph-compact-result .plyph-refine-submit {
+  width: 1.1em;
+  height: 1.1em;
+  min-width: 1.1em;
+  min-height: 1.1em;
   background-color: #505058;
   background-image: none;
   color: #ffffff;

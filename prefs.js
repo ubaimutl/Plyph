@@ -418,10 +418,11 @@ export default class PlyphPreferences extends ExtensionPreferences {
         choice(toolbar, 'popup-theme', _('Toolbar and compact popup appearance'),
             ['default', 'light', 'dark'], [_('Default'), _('Light'), _('Dark')]);
         const toolbarScales = [1, 1.25, 1.5, 1.75, 2];
+        const scaleLabels = [_('1× (Default)'), '1.25×', '1.5×', '1.75×', '2×'];
         const toolbarScale = new Adw.ComboRow({
             title: _('Toolbar size'),
             subtitle: _('Enlarge the button, icons, and text together.'),
-            model: Gtk.StringList.new([_('1× (Default)'), '1.25×', '1.5×', '1.75×', '2×']),
+            model: Gtk.StringList.new(scaleLabels),
         });
         toolbarScale.selected = Math.max(0,
             toolbarScales.indexOf(settings.get_double('floating-toolbar-scale')));
@@ -440,6 +441,18 @@ export default class PlyphPreferences extends ExtensionPreferences {
         const previewStyle = choice(behavior, 'result-preview-style', _('Preview style'),
             ['dialog', 'compact'], [_('Dialog'), _('Compact popup')]);
         settings.bind('preview-results', previewStyle, 'sensitive', Gio.SettingsBindFlags.GET);
+        const popupScales = [0.75, ...toolbarScales];
+        const popupScale = new Adw.ComboRow({
+            title: _('Compact popup size'),
+            subtitle: _('Applies to compact results and dictation drafts.'),
+            model: Gtk.StringList.new(['0.75×', ...scaleLabels]),
+        });
+        const popupScaleIndex = popupScales.indexOf(settings.get_double('compact-popup-scale'));
+        popupScale.selected = popupScaleIndex < 0 ? 1 : popupScaleIndex;
+        popupScale.connect('notify::selected', () => {
+            settings.set_double('compact-popup-scale', popupScales[popupScale.selected] ?? 1);
+        });
+        behavior.add(popupScale);
         const dismissOutside = new Adw.SwitchRow({title: _('Close compact popup when clicking outside')});
         settings.bind('compact-dismiss-outside', dismissOutside, 'active', Gio.SettingsBindFlags.DEFAULT);
         const blur = new Adw.SwitchRow({

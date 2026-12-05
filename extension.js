@@ -1195,6 +1195,7 @@ export default class PlyphExtension extends Extension {
     }
 
     _configureCompactPreview(dialog, placement) {
+        dialog.setPopupSize(this._settings.get_double('compact-popup-scale'));
         dialog.selectionAnchor = placement?.anchor;
         dialog.sourceFrame = placement?.frame;
         dialog.sourceMonitor = placement?.monitor;

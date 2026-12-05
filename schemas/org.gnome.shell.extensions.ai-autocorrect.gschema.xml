@@ -72,6 +72,10 @@
     <key name="toolbar-duration" type="s"><default>'longer'</default></key>
     <key name="compact-dismiss-outside" type="b"><default>false</default></key>
     <key name="compact-background-blur" type="b"><default>false</default></key>
+    <key name="compact-popup-scale" type="d">
+      <default>1.0</default>
+      <range min="0.75" max="2.0"/>
+    </key>
     <key name="toolbar-open-expanded" type="b"><default>false</default></key>
     <key name="toolbar-radius" type="i"><range min="0" max="32"/><default>12</default></key>
     <key name="popup-theme" type="s"><default>'default'</default></key>

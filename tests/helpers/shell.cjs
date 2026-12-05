@@ -106,7 +106,7 @@ function createShell(version) {
         _init(props = {}) {
             assert.ok(version < 51 || !('vertical' in props), 'GNOME 51 removed vertical');
             assert.ok(version >= 48 || !('orientation' in props), 'Old St widgets use vertical');
-            Object.assign(this, {visible: true, x: 0, y: 0, width: 40, height: 40}, props);
+            Object.assign(this, {visible: true, x: 0, y: 0, width: 40, height: 40, scale_x: 1, scale_y: 1}, props);
             this.clutter_text = new Text(props.text);
             if (props.child) this.add_child(props.child);
         }
@@ -117,6 +117,7 @@ function createShell(version) {
         ensure_style() {}
         set_size(width, height) { Object.assign(this, {width, height}); }
         set_position(x, y) { Object.assign(this, {x, y}); }
+        set_scale(scale_x, scale_y) { Object.assign(this, {scale_x, scale_y}); }
         get_parent() { return this.parent; }
         get_children() { return [...this.children]; }
         get_preferred_width() { return [this.width, this.width]; }
@@ -204,7 +205,8 @@ function createShell(version) {
     const overview = new Signals();
     const settings = new Signals();
     const values = {
-        provider: 'groq', 'groq-model': 'test-model', 'custom-actions': '[]', 'custom-providers': '[]', 'quick-actions': '[]', 'floating-toolbar-scale': 1,
+        provider: 'groq', 'groq-model': 'test-model', 'custom-actions': '[]', 'custom-providers': '[]', 'quick-actions': '[]',
+        'floating-toolbar-scale': 1, 'compact-popup-scale': 1,
         'show-floating-button': true, 'pointer-feedback': true,
         'action-palette-position': 'disabled', 'feedback-position': 'bottom-center',
     };
