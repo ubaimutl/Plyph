@@ -125,7 +125,15 @@ class PopupSurface extends St.BoxLayout {
                 event.type() === Clutter.EventType.TOUCH_BEGIN ? dismiss() : Clutter.EVENT_PROPAGATE);
             Main.layoutManager.addTopChrome(this._dismissShield);
         }
-        Main.uiGroup.add_child(this);
+        if (this.notchHost) {
+            Main.layoutManager.addTopChrome(this);
+            this.notchHost.actor.connectObject(
+                'notify::x', () => this._placePopup(),
+                'notify::y', () => this._placePopup(), this);
+            this._resizeGrip?.hide();
+        } else {
+            Main.uiGroup.add_child(this);
+        }
         if (SHELL_MAJOR === 51 && this.blurBackground && Shell.BlurEffect)
             this._addBackgroundBlur();
         this._styleFollowUpHint();
@@ -150,7 +158,7 @@ class PopupSurface extends St.BoxLayout {
         this._blurSurface.add_effect(new Shell.BlurEffect({
             mode: Shell.BlurMode.BACKGROUND, radius: 20 * scale,
         }));
-        Main.uiGroup.insert_child_below(this._blurSurface, this);
+        this.get_parent().insert_child_below(this._blurSurface, this);
         this.add_style_class_name('plyph-compact-blur');
     }
 
@@ -241,14 +249,35 @@ class PopupSurface extends St.BoxLayout {
     _placePopup() {
         if (!this._monitor)
             return;
-        const {x, y, width, height} = this._monitor;
+        const notch = this.notchHost?.actor;
+        let notchBounds;
+        if (notch && !this._dragPosition) {
+            const [x, y] = notch.get_position();
+            const [, width] = notch.get_preferred_width(-1);
+            const [, height] = notch.get_preferred_height(width);
+            notchBounds = {x, y, width, height};
+            const centerX = x + width / 2;
+            const centerY = y + height / 2;
+            this._monitor = Main.layoutManager.monitors.find(monitor =>
+                centerX >= monitor.x && centerX < monitor.x + monitor.width &&
+                centerY >= monitor.y && centerY < monitor.y + monitor.height) ?? this._monitor;
+        }
+        const area = notch ? Main.layoutManager.getWorkAreaForMonitor(this._monitor.index) : this._monitor;
+        const {x, y, width, height} = area;
         const [, naturalWidth] = this.get_preferred_width(-1);
         const [, naturalHeight] = this.get_preferred_height(naturalWidth);
         const anchor = this.selectionAnchor;
         const frame = (!this._expanded && this.sourceFrame) || this._monitor;
         let left = frame.x + (frame.width - naturalWidth) / 2;
         let top = frame.y + (frame.height - naturalHeight) / 2;
-        if (!this._expanded && anchor) {
+        if (!this._expanded && notchBounds) {
+            const gap = 8 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
+            const below = notchBounds.y + notchBounds.height + gap;
+            const above = notchBounds.y - gap - naturalHeight;
+            left = notchBounds.x + (notchBounds.x + notchBounds.width / 2 >= x + width / 2
+                ? notchBounds.width - naturalWidth : 0);
+            top = below + naturalHeight <= y + height - 12 || above < y + 12 ? below : above;
+        } else if (!this._expanded && anchor) {
             left = anchor.x + 12;
             const below = anchor.y + 14;
             top = below + naturalHeight <= y + height - 12 ? below : anchor.y - naturalHeight - 10;
@@ -261,7 +290,7 @@ class PopupSurface extends St.BoxLayout {
 
 const resultView = (Base, name) => GObject.registerClass({GTypeName: name},
 class extends Base {
-    _init(result, onReplace, onCopy, onCopySelection, onCancel, onClose, original = null, showChanges = false, refinement = null) {
+    _init(result, onReplace, onCopy, onCopySelection, onCancel, onClose, original = null, showChanges = false, refinement = null, presentation = {}) {
         super._init({destroyOnClose: true, styleClass: 'plyph-preview-dialog'});
         if (!this._compact)
             this.contentLayout.get_parent().set_style('padding: 16px; spacing: 12px; min-width: 0; min-height: 0;');
@@ -272,6 +301,7 @@ class extends Base {
         this.buttonLayout.layout_manager.homogeneous = false;
         this.buttonLayout.layout_manager.spacing = 8 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
         this._refinement = refinement;
+        this._presentation = presentation;
         this._ask = refinement?.ask;
         this._revisions = [result];
         this._revisionIndex = 0;
@@ -293,13 +323,13 @@ class extends Base {
             x_expand: true,
         });
         const title = new St.BoxLayout({x_expand: true, style_class: 'plyph-preview-title'});
-        const heading = new St.Label({text: this._ask ? _('Ask') : _('Result'), style_class: 'modal-dialog-headline',
+        const heading = new St.Label({text: presentation.title ?? (this._ask ? _('Ask') : _('Result')), style_class: 'modal-dialog-headline',
             y_align: Clutter.ActorAlign.CENTER});
         title.add_child(heading);
         header.add_child(title);
-        if (refinement) {
+        if (refinement || presentation.actions?.length) {
             const icon = name => new St.Icon({
-                gicon: Gio.icon_new_for_string(`${refinement.iconsPath}/plyph-${name}-symbolic.svg`),
+                gicon: Gio.icon_new_for_string(`${(refinement ?? presentation).iconsPath}/plyph-${name}-symbolic.svg`),
                 icon_size: 16,
             });
             this._resultCount = new St.Label({visible: false, y_align: Clutter.ActorAlign.CENTER,
@@ -541,7 +571,7 @@ class extends Base {
                 action: () => this._finish(onCopy, this._label.clutter_text.get_text()),
             },
             {
-                label: _('Replace'),
+                label: presentation.insert ?? _('Replace'),
                 default: true,
                 action: () => this._finish(onReplace, this._label.clutter_text.get_text()),
             },
@@ -585,9 +615,9 @@ class extends Base {
             for (const actor of this.buttonLayout.get_children())
                 this.buttonLayout.remove_child(actor);
             header.add_child(close);
-            const headerButtons = [this._previousButton, this._nextButton, close];
             this.connect('button-press-event', (_actor, event) =>
-                this._startHeaderDrag(event, header, headerButtons));
+                this._startHeaderDrag(event, header,
+                    [this._previousButton, this._nextButton, this._draftActionsButton, close]));
             const tools = [copy, this._refineToggle, this._changesButton, this._discussToggle, expandButton];
             for (const tool of tools.filter(Boolean)) {
                 tool.add_style_class_name('plyph-compact-tool');
@@ -610,6 +640,13 @@ class extends Base {
             this.buttonLayout.set_style('border-top: 1px solid rgba(128, 128, 128, 0.22); padding-top: 8px; spacing: 4px;');
         }
         this._replaceButton.visible = Boolean(onReplace) && !this._ask;
+        if (presentation.note) {
+            const note = new St.Label({text: presentation.note, style_class: 'plyph-dictation-note'});
+            note.clutter_text.set_line_wrap(true);
+            this.contentLayout.insert_child_at_index(note, 1);
+        }
+        if (presentation.actions?.length)
+            this._addDraftActions(header, presentation.actions);
         if (this._ask) {
             this._scroll.hide();
             this._actionButtons[1].hide();
@@ -639,6 +676,75 @@ class extends Base {
                     check.opacity = this._includeSelection.checked ? 255 : 0;
                 });
                 this.buttonLayout.insert_child_at_index(this._includeSelection, 0);
+            }
+        }
+    }
+
+    _addDraftActions(header, actions) {
+        this._draftActionsButton = new St.Button({
+            label: _('Actions'), style_class: 'button flat plyph-draft-actions',
+            can_focus: true, reactive: true, toggle_mode: true,
+        });
+        header.insert_child_at_index(this._draftActionsButton, 1);
+        const list = new St.BoxLayout(SHELL_MAJOR >= 48
+            ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true});
+        this._draftActionsList = new St.ScrollView({
+            child: list, visible: false, overlay_scrollbars: true, style_class: 'plyph-draft-action-list',
+            hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC,
+        });
+        for (const action of actions) {
+            const button = new St.Button({
+                child: new St.Label({text: action.name, x_align: Clutter.ActorAlign.START}),
+                accessible_name: action.name, style_class: 'button flat', reactive: true, can_focus: true,
+            });
+            button.connect('clicked', () => this._runDraftAction(action));
+            list.add_child(button);
+        }
+        this._draftActionsButton.connect('notify::checked', () => {
+            this._draftActionsList.visible = this._draftActionsButton.checked;
+            this._resizePreview();
+        });
+        this.contentLayout.add_child(this._draftActionsList);
+        this._draftStatus = new St.Label({visible: false, style_class: 'plyph-dictation-note'});
+        this._draftStatus.clutter_text.set_line_wrap(true);
+        this.contentLayout.add_child(this._draftStatus);
+    }
+
+    async _runDraftAction(action) {
+        const presentation = this._presentation;
+        const previous = this._label.clutter_text.get_text();
+        if (this._refining || this._finished || !previous.trim())
+            return;
+        this._draftActionsButton.checked = false;
+        this._draftActionsButton.reactive = false;
+        this._draftActionsButton.can_focus = false;
+        this._refining = true;
+        this._label.clutter_text.set_editable(false);
+        this._draftStatus.text = _('Working…');
+        this._draftStatus.show();
+        this._updateResultNavigation();
+        this._resizePreview();
+        try {
+            const result = await presentation.runAction(action, previous);
+            if (this._presentation !== presentation)
+                return;
+            this._revisions[this._revisionIndex] = previous;
+            this._revisions.push(result);
+            this._revisionIndex = this._revisions.length - 1;
+            this._label.clutter_text.set_text(result);
+            this._draftStatus.hide();
+            this._toggleChanges();
+        } catch (error) {
+            if (this._presentation === presentation)
+                this._draftStatus.text = error.message ?? String(error);
+        } finally {
+            if (this._presentation === presentation) {
+                this._refining = false;
+                this._draftActionsButton.reactive = true;
+                this._draftActionsButton.can_focus = true;
+                this._label.clutter_text.set_editable(true);
+                this._updateResultNavigation();
+                this._resizePreview();
             }
         }
     }
@@ -962,7 +1068,8 @@ class extends Base {
         this._revisions[this._revisionIndex] = this._label.clutter_text.get_text();
         this._revisionIndex = index;
         this._label.clutter_text.set_text(this._revisions[index]);
-        this._statusScroll.visible = false;
+        this._statusScroll?.hide();
+        this._draftStatus?.hide();
         this._updateResultNavigation();
         this._toggleChanges();
     }
@@ -1207,6 +1314,8 @@ class extends Base {
         this._clearDiscussionLoading();
         this._refinement?.destroy();
         this._refinement = null;
+        this._presentation?.destroy?.();
+        this._presentation = null;
         this._revisions = [];
         this._discussion = [];
         this._followUpDrafts = null;

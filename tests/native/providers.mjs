@@ -39,6 +39,39 @@ async function run() {
     window.present();
     await wait(180);
     const resultWidgets = widgets(window);
+    const dictationPage = resultWidgets.find(w => w instanceof Adw.PreferencesPage && w.title === 'Dictation');
+    assert(Boolean(dictationPage), 'dictation has a dedicated preferences page');
+    const dictationWidgets = widgets(dictationPage);
+    assert(dictationWidgets.some(w => w instanceof Adw.ActionRow && w.title === 'Edit selected text by voice'),
+        'voice editing has a separate shortcut');
+    const mouseControls = dictationWidgets.find(w => w instanceof Adw.ComboRow && w.title === 'Floating dictation notch');
+    assert(mouseControls.selected_item.string === 'Off', 'floating microphone controls are opt-in');
+    mouseControls.selected = 2;
+    assert(settings.get_string('dictation-mouse-controls') === 'bottom-right',
+        'the floating control setting saves the chosen corner');
+    settings.set_value('dictation-notch-position', new GLib.Variant('(idd)', [0, 0.4, 0.5]));
+    mouseControls.selected = 3;
+    assert(settings.get_value('dictation-notch-position').deep_unpack()[0] === -1,
+        'choosing a corner clears a dragged position');
+    const autoInsert = dictationWidgets.find(w => w instanceof Adw.SwitchRow && w.title === 'Insert dictation automatically');
+    assert(!autoInsert.active, 'dictation opens a preview by default');
+    autoInsert.active = true;
+    assert(settings.get_boolean('dictation-insert-automatically'), 'automatic insertion can be enabled separately');
+    const speechProvider = resultWidgets.find(w => w instanceof Adw.ComboRow && w.title === 'Transcription provider');
+    assert(speechProvider.selected_item.string === 'Off', 'dictation starts without a transcription provider');
+    const groqSpeechIndex = Array.from({length: speechProvider.model.get_n_items()},
+        (_, index) => speechProvider.model.get_string(index)).indexOf('Groq');
+    assert(groqSpeechIndex > 0, 'saved Groq connection is available for transcription');
+    speechProvider.selected = groqSpeechIndex;
+    assert(settings.get_string('dictation-provider') === 'groq' &&
+        settings.get_string('provider') === 'openai-compatible', 'dictation uses a separate provider setting');
+    const speechModel = resultWidgets.find(w => w instanceof Adw.EntryRow &&
+        w.title.includes('whisper-large-v3-turbo'));
+    assert(Boolean(speechModel), 'dictation shows the default speech model for Groq');
+    speechModel.text = 'whisper-large-v3';
+    assert(settings.get_string('dictation-model') === 'whisper-large-v3', 'dictation model can be overridden');
+    speechProvider.selected = 0;
+    speechModel.text = '';
     const blur = resultWidgets.find(w => w instanceof Adw.SwitchRow && w.title === 'Blur compact popup background');
     const previewStyle = resultWidgets.find(w => w instanceof Adw.ComboRow && w.title === 'Preview style');
     assert(previewStyle.selected === 1 && settings.get_string('result-preview-style') === 'compact',

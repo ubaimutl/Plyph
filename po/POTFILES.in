@@ -7,6 +7,9 @@ extension.js
 chatgpt.js
 chatgptProtocol.js
 shell/dialogs.js
+shell/dictation.js
+shell/dictationNotch.js
+shell/dictationAudio.js
 shell/actionPalette.js
 shell/floatingToolbar.js
 shell/selectionCapture.js

@@ -715,3 +715,67 @@
   background-color: rgba(128, 128, 128, 0.28);
   box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.6);
 }
+
+.plyph-dictation-notch {
+    spacing: 5px;
+    padding: 4px 5px;
+    border: 1px solid rgba(218, 222, 255, 0.22);
+    border-radius: 22px;
+    background-color: #282a33;
+    color: #f7f7f8;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+}
+
+.plyph-dictation-button {
+    width: 36px;
+    height: 32px;
+    border-radius: 15px;
+    color: #f1f2fa;
+}
+
+.plyph-dictation-button:hover,
+.plyph-dictation-button:focus {
+    background-color: rgba(195, 205, 255, 0.18);
+}
+
+.plyph-dictation-divider {
+    width: 1px;
+    height: 16px;
+    background-color: rgba(218, 222, 255, 0.24);
+}
+
+.plyph-dictation-details {
+    spacing: 4px;
+}
+
+.plyph-dictation-status {
+    font-weight: 600;
+    max-width: 280px;
+}
+
+.plyph-dictation-meter {
+    spacing: 2px;
+    padding: 0 4px;
+}
+
+.plyph-dictation-bar {
+    width: 2px;
+    border-radius: 2px;
+    background-color: #ff9296;
+}
+
+.plyph-draft-actions {
+    padding: 4px 9px;
+}
+
+.plyph-draft-action-list {
+    max-height: 144px;
+}
+
+.plyph-draft-action-list .button {
+    padding: 7px 10px;
+}
+
+.plyph-dictation-note {
+    padding: 2px 0;
+}
