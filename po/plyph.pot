@@ -86,7 +86,7 @@ msgstr ""
 msgid "Your saved settings were kept."
 msgstr ""
 
-#: prefs.js:193 shell/dialogs.js:685
+#: prefs.js:193 shell/dialogs.js:662
 msgid "Actions"
 msgstr ""
 
@@ -185,8 +185,8 @@ msgstr ""
 msgid "Click an action, then press the shortcut you want."
 msgstr ""
 
-#: prefs.js:299 prefs.js:558 prefs.js:1334 shell/dialogs.js:326
-#: shell/dialogs.js:658 shell/dialogs.js:1420 shell/dialogs.js:1465
+#: prefs.js:299 prefs.js:558 prefs.js:1334 shell/dialogs.js:303
+#: shell/dialogs.js:635 shell/dialogs.js:1397 shell/dialogs.js:1442
 #: shell/floatingToolbar.js:189
 msgid "Ask"
 msgstr ""
@@ -260,12 +260,11 @@ msgid ""
 "Hold a shortcut to record. On older GNOME versions, press it again to stop."
 msgstr ""
 
-#: prefs.js:349 shell/dictationNotch.js:31 shell/dictationNotch.js:87
+#: prefs.js:349 shell/dictationNotch.js:26 shell/dictationNotch.js:83
 msgid "Dictate"
 msgstr ""
 
-#: prefs.js:350 shell/dictationNotch.js:25 shell/dictationNotch.js:90
-#: shell/floatingToolbar.js:229
+#: prefs.js:350 shell/dictationNotch.js:33 shell/floatingToolbar.js:229
 msgid "Edit selected text by voice"
 msgstr ""
 
@@ -433,6 +432,14 @@ msgstr ""
 
 #: prefs.js:441
 msgid "Compact popup"
+msgstr ""
+
+#: prefs.js:446
+msgid "Compact popup size"
+msgstr ""
+
+#: prefs.js:447
+msgid "Applies to compact results and dictation drafts."
 msgstr ""
 
 #: prefs.js:443
@@ -751,8 +758,8 @@ msgstr ""
 msgid "Remove “%s” and its saved API key?"
 msgstr ""
 
-#: prefs.js:826 prefs.js:971 prefs.js:1638 shell/dialogs.js:565
-#: shell/dialogs.js:1460
+#: prefs.js:826 prefs.js:971 prefs.js:1638 shell/dialogs.js:542
+#: shell/dialogs.js:1437
 msgid "Cancel"
 msgstr ""
 
@@ -1098,7 +1105,7 @@ msgstr ""
 msgid "Find and replace"
 msgstr ""
 
-#: prefs.js:1573 shell/dialogs.js:570
+#: prefs.js:1573 shell/dialogs.js:547
 msgid "Copy"
 msgstr ""
 
@@ -1517,7 +1524,7 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
-#: extension.js:870 extension.js:984 shell/dialogs.js:723
+#: extension.js:870 extension.js:984 shell/dialogs.js:700
 msgid "Working…"
 msgstr ""
 
@@ -1537,7 +1544,7 @@ msgstr ""
 msgid "Corrected"
 msgstr ""
 
-#: extension.js:1032 extension.js:1120
+#: extension.js:1032 extension.js:1119
 msgid "Inserted"
 msgstr ""
 
@@ -1558,7 +1565,7 @@ msgstr ""
 msgid "the current window"
 msgstr ""
 
-#: extension.js:1063 extension.js:1180
+#: extension.js:1063 extension.js:1179
 msgid "Copied"
 msgstr ""
 
@@ -1566,7 +1573,7 @@ msgstr ""
 msgid "Spoken edit"
 msgstr ""
 
-#: extension.js:1070 shell/dialogs.js:574
+#: extension.js:1070 shell/dialogs.js:551
 msgid "Replace"
 msgstr ""
 
@@ -1578,23 +1585,23 @@ msgstr ""
 msgid "Insert here"
 msgstr ""
 
-#: extension.js:1120 extension.js:1176
+#: extension.js:1119 extension.js:1175
 msgid "Replaced"
 msgstr ""
 
-#: extension.js:1216
+#: extension.js:1215
 msgid "Return to the original window before replacing."
 msgstr ""
 
-#: extension.js:1268 extension.js:1307 extension.js:1518
+#: extension.js:1267 extension.js:1306 extension.js:1517
 msgid "Release the shortcut keys and try again."
 msgstr ""
 
-#: extension.js:1300
+#: extension.js:1299
 msgid "Return to the original window before undoing."
 msgstr ""
 
-#: extension.js:1315
+#: extension.js:1314
 msgid "Replacement undone"
 msgstr ""
 
@@ -1815,170 +1822,170 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: shell/dialogs.js:326
+#: shell/dialogs.js:303
 msgid "Result"
 msgstr ""
 
-#: shell/dialogs.js:339
+#: shell/dialogs.js:316
 msgid "Previous result"
 msgstr ""
 
-#: shell/dialogs.js:342
+#: shell/dialogs.js:319
 msgid "Next result"
 msgstr ""
 
-#: shell/dialogs.js:350
+#: shell/dialogs.js:327
 msgid "Wrap"
 msgstr ""
 
-#: shell/dialogs.js:354
+#: shell/dialogs.js:331
 msgid "Wrap lines"
 msgstr ""
 
-#: shell/dialogs.js:372 shell/dialogs.js:1114
+#: shell/dialogs.js:349 shell/dialogs.js:1091
 msgid "Enlarge preview"
 msgstr ""
 
-#: shell/dialogs.js:384 shell/dialogs.js:1216
+#: shell/dialogs.js:361 shell/dialogs.js:1193
 msgid "Show changes"
 msgstr ""
 
-#: shell/dialogs.js:388 shell/dialogs.js:1222
+#: shell/dialogs.js:365 shell/dialogs.js:1199
 msgid "Show changes from the original text"
 msgstr ""
 
-#: shell/dialogs.js:471
+#: shell/dialogs.js:448
 msgid "Resize result and discussion. Use Up and Down to adjust, Home to reset."
 msgstr ""
 
-#: shell/dialogs.js:532 shell/dialogs.js:819
+#: shell/dialogs.js:509 shell/dialogs.js:796
 msgid "Refine this result…"
 msgstr ""
 
-#: shell/dialogs.js:533 shell/dialogs.js:821
+#: shell/dialogs.js:510 shell/dialogs.js:798
 msgid "Refinement instruction"
 msgstr ""
 
-#: shell/dialogs.js:542 shell/dialogs.js:822
+#: shell/dialogs.js:519 shell/dialogs.js:799
 msgid "Submit refinement"
 msgstr ""
 
-#: shell/dialogs.js:590
+#: shell/dialogs.js:567
 msgid "Refine result"
 msgstr ""
 
-#: shell/dialogs.js:594 shell/dialogs.js:848
+#: shell/dialogs.js:571 shell/dialogs.js:825
 msgid "Refine"
 msgstr ""
 
-#: shell/dialogs.js:606 shell/dialogs.js:850
+#: shell/dialogs.js:583 shell/dialogs.js:827
 msgid "Discuss"
 msgstr ""
 
-#: shell/dialogs.js:609
+#: shell/dialogs.js:586
 msgid "Discuss result"
 msgstr ""
 
-#: shell/dialogs.js:633
+#: shell/dialogs.js:610
 msgid "Resize preview"
 msgstr ""
 
-#: shell/dialogs.js:657 shell/dialogs.js:1429
+#: shell/dialogs.js:634 shell/dialogs.js:1406
 msgid "Instruction..."
 msgstr ""
 
-#: shell/dialogs.js:659 shell/dialogs.js:822
+#: shell/dialogs.js:636 shell/dialogs.js:799
 msgid "Send question"
 msgstr ""
 
-#: shell/dialogs.js:662
+#: shell/dialogs.js:639
 msgid "Include selected"
 msgstr ""
 
-#: shell/dialogs.js:671 shell/dialogs.js:1441
+#: shell/dialogs.js:648 shell/dialogs.js:1418
 msgid "Include selected text"
 msgstr ""
 
-#: shell/dialogs.js:819
+#: shell/dialogs.js:796
 msgid "Ask about this result…"
 msgstr ""
 
-#: shell/dialogs.js:821
+#: shell/dialogs.js:798
 msgid "Question about result"
 msgstr ""
 
-#: shell/dialogs.js:833
+#: shell/dialogs.js:810
 #, javascript-format
 msgid "%s/%s"
 msgstr ""
 
-#: shell/dialogs.js:847
+#: shell/dialogs.js:824
 msgid "Refining…"
 msgstr ""
 
-#: shell/dialogs.js:848
+#: shell/dialogs.js:825
 msgid "Hide refinement"
 msgstr ""
 
-#: shell/dialogs.js:849 shell/dialogs.js:987
+#: shell/dialogs.js:826 shell/dialogs.js:964
 msgid "Replying…"
 msgstr ""
 
-#: shell/dialogs.js:850
+#: shell/dialogs.js:827
 msgid "Hide discussion"
 msgstr ""
 
-#: shell/dialogs.js:896
+#: shell/dialogs.js:873
 msgid "No text was returned. Try another instruction."
 msgstr ""
 
-#: shell/dialogs.js:928
+#: shell/dialogs.js:905
 #, javascript-format
 msgid "%s: %s"
 msgstr ""
 
-#: shell/dialogs.js:928
+#: shell/dialogs.js:905
 msgid "You"
 msgstr ""
 
-#: shell/dialogs.js:947 shell/dialogs.js:959
+#: shell/dialogs.js:924 shell/dialogs.js:936
 msgid "Copy response"
 msgstr ""
 
-#: shell/dialogs.js:953
+#: shell/dialogs.js:930
 msgid "Response copied"
 msgstr ""
 
-#: shell/dialogs.js:992
+#: shell/dialogs.js:969
 #, javascript-format
 msgid "Replying%s"
 msgstr ""
 
-#: shell/dialogs.js:1013 shell/dialogs.js:1436
+#: shell/dialogs.js:990 shell/dialogs.js:1413
 msgid "Enter an instruction to continue."
 msgstr ""
 
-#: shell/dialogs.js:1037
+#: shell/dialogs.js:1014
 msgid "No reply was returned. Try again."
 msgstr ""
 
-#: shell/dialogs.js:1114
+#: shell/dialogs.js:1091
 msgid "Restore compact preview"
 msgstr ""
 
-#: shell/dialogs.js:1215
+#: shell/dialogs.js:1192
 msgid "No changes"
 msgstr ""
 
-#: shell/dialogs.js:1216
+#: shell/dialogs.js:1193
 msgid "Show result"
 msgstr ""
 
-#: shell/dialogs.js:1221
+#: shell/dialogs.js:1198
 msgid "No changes from the original text"
 msgstr ""
 
-#: shell/dialogs.js:1222
+#: shell/dialogs.js:1199
 msgid "Show editable result"
 msgstr ""
 
@@ -2022,12 +2029,12 @@ msgstr ""
 msgid "Applying spoken edit…"
 msgstr ""
 
-#: shell/dictationNotch.js:87
-msgid "Stop recording"
+#: shell/dictationNotch.js:53
+msgid "Dismiss dictation"
 msgstr ""
 
-#: shell/dictationNotch.js:90
-msgid "Dismiss dictation"
+#: shell/dictationNotch.js:83
+msgid "Stop recording"
 msgstr ""
 
 #: shell/dictationAudio.js:52

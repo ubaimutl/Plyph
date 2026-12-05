@@ -74,9 +74,14 @@ async function run() {
     speechModel.text = '';
     const blur = resultWidgets.find(w => w instanceof Adw.SwitchRow && w.title === 'Blur compact popup background');
     const previewStyle = resultWidgets.find(w => w instanceof Adw.ComboRow && w.title === 'Preview style');
+    const popupScale = resultWidgets.find(w => w instanceof Adw.ComboRow && w.title === 'Compact popup size');
     assert(previewStyle.selected === 1 && settings.get_string('result-preview-style') === 'compact',
         'New settings default to the compact popup');
     assert(blur && !blur.active, 'Compact blur is off by default');
+    assert(popupScale?.selected === 1 && settings.get_double('compact-popup-scale') === 1,
+        'The compact popup defaults to 1×');
+    popupScale.selected = 3;
+    assert(settings.get_double('compact-popup-scale') === 1.5, 'The popup size selection is saved');
     if (blur.subtitle) {
         assert(!blur.sensitive && blur.subtitle.includes('GNOME Shell 51'), 'Older Shell settings explain disabled blur');
     } else {
