@@ -455,6 +455,11 @@ export default class PlyphPreferences extends ExtensionPreferences {
         behavior.add(popupScale);
         const dismissOutside = new Adw.SwitchRow({title: _('Close compact popup when clicking outside')});
         settings.bind('compact-dismiss-outside', dismissOutside, 'active', Gio.SettingsBindFlags.DEFAULT);
+        const stackWithSource = new Adw.SwitchRow({
+            title: _('Stack compact results with their source window'),
+            subtitle: _('Keep results open while other windows can cover them.'),
+        });
+        settings.bind('compact-stack-with-source', stackWithSource, 'active', Gio.SettingsBindFlags.DEFAULT);
         const blur = new Adw.SwitchRow({
             title: _('Blur compact popup background'),
             subtitle: SUPPORTS_COMPACT_BLUR ? '' : _('Background blur is currently supported only on GNOME Shell 51.'),
@@ -463,12 +468,15 @@ export default class PlyphPreferences extends ExtensionPreferences {
             settings.bind('compact-background-blur', blur, 'active', Gio.SettingsBindFlags.DEFAULT);
         const updateCompactOptions = () => {
             const compact = preview.active && previewStyle.selected === 1;
-            dismissOutside.sensitive = compact;
+            stackWithSource.sensitive = compact;
+            dismissOutside.sensitive = compact && !stackWithSource.active;
             blur.sensitive = compact && SUPPORTS_COMPACT_BLUR;
         };
         preview.connect('notify::active', updateCompactOptions);
         previewStyle.connect('notify::selected', updateCompactOptions);
+        stackWithSource.connect('notify::active', updateCompactOptions);
         updateCompactOptions();
+        behavior.add(stackWithSource);
         behavior.add(dismissOutside);
         behavior.add(blur);
         const previewChanges = new Adw.SwitchRow({
