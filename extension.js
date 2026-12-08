@@ -1547,25 +1547,24 @@ export default class PlyphExtension extends Extension {
 
     _getClipboardText(type) {
         const clipboard = this._clipboard;
-        const pending = this._pendingClipboardReads;
-        if (!clipboard || !pending)
+        if (!clipboard || !this._pendingClipboardReads)
             return Promise.resolve('');
 
-        pending.get(type)?.('');
+        this._pendingClipboardReads.get(type)?.('');
         return new Promise(resolve => {
             const finish = text => {
-                if (pending.get(type) !== finish)
+                if (this._pendingClipboardReads?.get(type) !== finish)
                     return;
                 GLib.Source.remove(id);
-                pending.delete(type);
+                this._pendingClipboardReads.delete(type);
                 resolve(text ?? '');
             };
             const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
-                pending.delete(type);
+                this._pendingClipboardReads.delete(type);
                 resolve('');
                 return GLib.SOURCE_REMOVE;
             });
-            pending.set(type, finish);
+            this._pendingClipboardReads.set(type, finish);
             clipboard.get_text(type, (_clipboard, text) => finish(text));
         });
     }
