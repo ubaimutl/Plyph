@@ -15,16 +15,16 @@ import {installTextClipboard} from './clipboard.js';
 
 const SHELL_MAJOR = Number.parseInt(Config.PACKAGE_VERSION, 10);
 
-function stackedPopupBounds(start, length, monitorStart, monitorLength, popupLength) {
-    const end = start + length;
-    const monitorEnd = monitorStart + monitorLength;
-    const visibleStart = Math.max(start, monitorStart);
-    const visibleEnd = Math.min(end, monitorEnd);
-    if (visibleEnd - visibleStart >= popupLength)
-        return [visibleStart, visibleEnd - popupLength];
-    if (length >= popupLength || visibleEnd <= visibleStart)
-        return [start, end - popupLength];
-    return [monitorStart + 12, monitorEnd - popupLength - 12];
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(value, max));
+}
+
+function stackedPopupBounds(start, length, areaStart, areaLength, popupLength) {
+    const min = areaStart + 12;
+    const max = Math.max(min, areaStart + areaLength - popupLength - 12);
+    const insideMin = Math.max(min, start);
+    const insideMax = Math.min(max, start + length - popupLength);
+    return insideMin <= insideMax ? [insideMin, insideMax] : [min, max];
 }
 
 export const ErrorDialog = GObject.registerClass(
@@ -127,7 +127,6 @@ class PopupSurface extends St.BoxLayout {
     attachToSource(window, actor) {
         this._sourceWindow = window;
         this._sourceActor = actor;
-        this._stackedPositions = new Map();
         this.sourceFrame ??= window.get_frame_rect();
         this.dismissOutside = false;
         this._sourceDestroyId = actor.connect('destroy', () => this.close());
@@ -160,6 +159,9 @@ class PopupSurface extends St.BoxLayout {
             this._resizeGrip?.hide();
         } else if (this._sourceActor) {
             this._sourceActor.add_child(this);
+            this._sourceWindow.connectObject(
+                'position-changed', () => this._updateStackPlacement(),
+                'size-changed', () => this._updateStackPlacement(), this);
         } else {
             Main.uiGroup.add_child(this);
         }
@@ -199,6 +201,7 @@ class PopupSurface extends St.BoxLayout {
         if (this._sourceDestroyId)
             this._sourceActor.disconnect(this._sourceDestroyId);
         this._sourceDestroyId = null;
+        this._sourceWindow?.disconnectObject(this);
         if (this._monitorsChangedId)
             Main.layoutManager.disconnect(this._monitorsChangedId);
         this._monitorsChangedId = null;
@@ -277,10 +280,10 @@ class PopupSurface extends St.BoxLayout {
                 left = startX + (rtl ? (startWidth - width) * scale : 0);
                 top = startY;
             }
-            if (this._sourceActor) {
-                const [parentX, parentY] = this._sourceActor.get_transformed_position();
-                left = Math.max(area.x + 12, Math.min(left, area.x + area.width - this.width - 12)) - parentX;
-                top = Math.max(area.y + 12, Math.min(top, area.y + area.height - this.height - 12)) - parentY;
+            if (this._sourceWindow) {
+                const frame = this._sourceWindow.get_frame_rect();
+                left -= frame.x;
+                top -= frame.y;
             }
             this._dragPosition = {x: left, y: top};
             if (resize)
@@ -293,30 +296,37 @@ class PopupSurface extends St.BoxLayout {
     }
 
     get _popupArea() {
-        return this.notchHost ? Main.layoutManager.getWorkAreaForMonitor(this._monitor.index) : this._monitor;
+        return this.notchHost || this._sourceWindow
+            ? Main.layoutManager.getWorkAreaForMonitor(this._monitor.index) : this._monitor;
+    }
+
+    _updateStackPlacement() {
+        const monitor = Main.layoutManager.monitors[this._sourceWindow.get_monitor()];
+        if (monitor && this._monitor !== monitor) {
+            this._monitor = monitor;
+            this._resizePreview();
+        } else {
+            this._placePopup();
+        }
     }
 
     _placeStackedPopup() {
-        const expanded = Boolean(this._expanded);
-        // Keep placement in the window actor's coordinates across remaps and PaperWM animations.
-        const saved = this._dragPosition ?? this._stackedPositions.get(expanded);
-        if (saved) {
-            this.set_position(Math.round(saved.x), Math.round(saved.y));
+        if (!this._monitor)
             return;
-        }
 
-        this._monitor = Main.layoutManager.monitors[this._sourceWindow.get_monitor()] ?? this._monitor;
-        const monitor = this._monitor;
+        const area = this._popupArea;
         const frame = this._sourceWindow.get_frame_rect();
         const [, width] = this.get_preferred_width(-1);
         const [, height] = this.get_preferred_height(width);
-        const [minX, maxX] = stackedPopupBounds(frame.x, frame.width, monitor.x, monitor.width, width);
-        const [minY, maxY] = stackedPopupBounds(frame.y, frame.height, monitor.y, monitor.height, height);
-        const center = expanded ? monitor : frame;
-        let left = center.x + (center.width - width) / 2;
-        let top = center.y + (center.height - height) / 2;
-        const anchor = this.selectionAnchor;
-        if (!expanded && anchor) {
+        const drag = this._dragPosition;
+        const bounds = drag || this._expanded ? area : frame;
+        const [minX, maxX] = stackedPopupBounds(bounds.x, bounds.width, area.x, area.width, width);
+        const [minY, maxY] = stackedPopupBounds(bounds.y, bounds.height, area.y, area.height, height);
+        const center = this._expanded ? area : frame;
+        let left = drag ? frame.x + drag.x : center.x + (center.width - width) / 2;
+        let top = drag ? frame.y + drag.y : center.y + (center.height - height) / 2;
+        const anchor = !drag && !this._expanded ? this.selectionAnchor : null;
+        if (anchor) {
             const anchorX = anchor.x + frame.x - this.sourceFrame.x;
             const anchorY = anchor.y + frame.y - this.sourceFrame.y;
             const below = anchorY + 14;
@@ -325,11 +335,11 @@ class PopupSurface extends St.BoxLayout {
             top = below <= maxY || above < minY ? below : above;
         }
 
-        const [parentX, parentY] = this._sourceActor.get_transformed_position();
-        const x = Math.round(Math.max(minX, Math.min(left, maxX)) - parentX);
-        const y = Math.round(Math.max(minY, Math.min(top, maxY)) - parentY);
-        this._stackedPositions.set(expanded, {x, y});
-        this.set_position(x, y);
+        left = clamp(left, minX, maxX);
+        top = clamp(top, minY, maxY);
+
+        const buffer = this._sourceWindow.get_buffer_rect();
+        this.set_position(Math.round(left - buffer.x), Math.round(top - buffer.y));
     }
 
     _placePopup() {
