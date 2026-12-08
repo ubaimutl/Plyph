@@ -1002,7 +1002,8 @@ class extends Base {
             if (this._refinement === refinement && !this._finished) {
                 this._setRefining(false);
                 this._resizePreview();
-                this._refineEntry.grab_key_focus();
+                if (!this._compact)
+                    this._refineEntry.grab_key_focus();
             }
         }
     }
@@ -1148,7 +1149,8 @@ class extends Base {
             if (this._refinement === refinement && !this._finished) {
                 this._setRefining(false);
                 this._resizePreview();
-                this._refineEntry.grab_key_focus();
+                if (!this._compact)
+                    this._refineEntry.grab_key_focus();
             }
         }
     }
