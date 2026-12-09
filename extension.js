@@ -13,7 +13,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {providerModel, resolveProvider} from './providers.js';
+import {listProviders, providerModel, resolveProvider} from './providers.js';
 import {migrateProviderSettings} from './secrets.js';
 import {AiClient} from './ai.js';
 import {readActions} from './actions.js';
@@ -262,7 +262,8 @@ export default class PlyphExtension extends Extension {
             button => {
                 this._dictation?.startSelection(button, this._floatingSourceWindow);
                 this._hideFloatingButton(true);
-            }
+            },
+            () => this._floatingProviderLabel()
         );
         this._floatingButton.hide();
         Main.layoutManager.uiGroup.add_child(this._floatingButton);
@@ -319,8 +320,17 @@ export default class PlyphExtension extends Extension {
             this._hideFloatingButton(true));
     }
 
+    _floatingProviderLabel() {
+        const id = this._settings.get_string('provider');
+        const info = listProviders(this._settings).find(provider => provider.id === id);
+        if (!info)
+            return '';
+        const model = providerModel(this._settings, id).trim();
+        return model ? `${info.name} · ${model}` : info.name;
+    }
+
     _applyFloatingToolbarScale() {
-        const scales = [100, 125, 150, 175, 200];
+        const scales = [75, 100, 125, 150, 175, 200];
         const requested = Math.round(this._settings.get_double('floating-toolbar-scale') * 100);
         const scale = scales.includes(requested) ? requested : 100;
         for (const value of scales)
@@ -329,17 +339,23 @@ export default class PlyphExtension extends Extension {
             this._floatingButton.add_style_class_name(`plyph-toolbar-scale-${scale}`);
     }
 
+    _floatingToolbarWorkArea() {
+        const monitorIndex = this._floatingSourceWindow?.get_monitor();
+        const monitor = Main.layoutManager.monitors[monitorIndex]
+            ?? Main.layoutManager.currentMonitor ?? Main.layoutManager.primaryMonitor;
+        return Main.layoutManager.getWorkAreaForMonitor(monitor.index);
+    }
+
     _clampFloatingToolbar() {
         const toolbar = this._floatingButton;
         if (!toolbar?.visible)
             return;
-        const monitorIndex = this._floatingSourceWindow?.get_monitor();
-        const monitor = Main.layoutManager.monitors[monitorIndex]
-            ?? Main.layoutManager.currentMonitor ?? Main.layoutManager.primaryMonitor;
-        const x = Math.max(monitor.x + 8,
-            Math.min(toolbar.x, monitor.x + monitor.width - toolbar.width - 8));
-        const y = Math.max(monitor.y + 8,
-            Math.min(toolbar.y, monitor.y + monitor.height - toolbar.height - 8));
+        const area = this._floatingToolbarWorkArea();
+        toolbar.setAvailableHeight(area.height - 16);
+        const x = Math.max(area.x + 8,
+            Math.min(toolbar.x, area.x + area.width - toolbar.width - 8));
+        const y = Math.max(area.y + 8,
+            Math.min(toolbar.y, area.y + area.height - toolbar.height - 8));
         if (x !== toolbar.x || y !== toolbar.y)
             toolbar.set_position(x, y);
     }
@@ -526,8 +542,10 @@ export default class PlyphExtension extends Extension {
         let x = pointerX + 12;
         let y = pointerY + 12;
 
+        const area = this._floatingToolbarWorkArea();
         this._floatingButton.remove_transition('opacity');
         this._floatingButton.applyAppearance();
+        this._floatingButton.setAvailableHeight(area.height - 16);
         this._floatingButton.opacity = 0;
         this._floatingButton.show();
         if (this._settings.get_boolean('toolbar-open-expanded') && !this._floatingButton.expanded)
@@ -536,9 +554,8 @@ export default class PlyphExtension extends Extension {
         const [, naturalWidth] = this._floatingButton.get_preferred_width(-1);
         const [, naturalHeight] = this._floatingButton.get_preferred_height(naturalWidth);
 
-        const monitor = Main.layoutManager.currentMonitor ?? Main.layoutManager.primaryMonitor;
-        x = Math.max(monitor.x + 8, Math.min(x, monitor.x + monitor.width - naturalWidth - 8));
-        y = Math.max(monitor.y + 8, Math.min(y, monitor.y + monitor.height - naturalHeight - 8));
+        x = Math.max(area.x + 8, Math.min(x, area.x + area.width - naturalWidth - 8));
+        y = Math.max(area.y + 8, Math.min(y, area.y + area.height - naturalHeight - 8));
 
         this._floatingButton.set_position(x, y);
 
@@ -795,7 +812,8 @@ export default class PlyphExtension extends Extension {
                     if (this._actionPalette === palette)
                         this._actionPalette = null;
                     resumeFloatingDismiss();
-                });
+                },
+                `${this.path}/icons`);
             this._actionPalette = palette;
             palette.open();
             return;
@@ -1108,7 +1126,6 @@ export default class PlyphExtension extends Extension {
                     if (sameWindow())
                         selection = await this._readVoiceSelection(target, sameWindow);
                 } catch {
-                    // Keep the replacement as a copyable draft when selection capture fails.
                 }
                 if (!canRestoreDraft())
                     return;

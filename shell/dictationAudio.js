@@ -60,7 +60,6 @@ export class Microphone {
         if (this._bus.pop_filtered(Gst.MessageType.ERROR))
             throw new Error(_('Microphone recording failed. Check your input device.'));
         let peak = 0;
-        // Read from the Shell main loop. Audio streaming threads never call JavaScript.
         for (let i = 0; i < 32; i++) {
             const sample = this._sink.try_pull_sample(0);
             if (!sample)

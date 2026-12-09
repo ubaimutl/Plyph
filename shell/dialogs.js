@@ -221,10 +221,12 @@ class PopupSurface extends St.BoxLayout {
         this._dismissShield = null;
         this._blurSurface?.destroy();
         this._blurSurface = null;
-        const stackHost = this._stackHost;
-        this._stackHost = null;
+        if (this._stackHost) {
+            this._stackHost.remove_child(this);
+            this._stackHost.destroy();
+            this._stackHost = null;
+        }
         super.destroy();
-        stackHost?.destroy();
     }
 
     vfunc_key_press_event(event) {
