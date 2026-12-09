@@ -35,7 +35,9 @@ Go to **General → Saved providers → Add provider**. Start with a preset or e
 
 After saving, use **Refresh models** to choose a model, or enter a model ID manually if the service doesn't provide a model list. A model must be selected before running an action.
 
-**Advanced** is collapsed by default. It offers optional temperature, reasoning effort, custom HTTP headers, and extra JSON request parameters. Leave these blank to keep provider defaults. Header values are stored in the system keyring; extra request parameters are ordinary settings and should contain no credentials. Explicit temperature and reasoning selections take precedence over the same fields in the extra JSON. Plyph retains control of the conversation, selected model, streaming mode, and action token limits.
+**Advanced** is collapsed by default. It offers optional temperature, reasoning effort, custom HTTP headers, and extra JSON request parameters. Leave these blank to keep provider defaults. Header values are stored in the system keyring. Extra request parameters are ordinary settings and should contain no credentials. Extra JSON fields override matching request fields, including values set elsewhere in Plyph.
+
+**Edit selected text by voice** makes forced tool calls optional for the edit request. Ask and other actions use the saved tool settings as entered.
 
 For **Output limit**, leave **Provider default** selected to let the service choose the limit. You can also set a token cap under **Advanced**. Built-in actions and actions set to **Auto** use this provider setting. An explicit action limit takes precedence.
 

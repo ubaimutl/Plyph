@@ -1018,7 +1018,7 @@ export default class PlyphExtension extends Extension {
         const client = new AiClient(this._settings);
         const cancel = cancellable.connect(() => client.cancel());
         try {
-            return await client.transform(JSON.stringify({selectedText: text, instruction}), 'custom', VOICE_EDIT_PROMPT,
+            return await client.transform(JSON.stringify({selectedText: text, instruction}), 'voice-edit', VOICE_EDIT_PROMPT,
                 {inputMode: 'prompt', usePersonalPreferences: false});
         } finally {
             cancellable.disconnect(cancel);

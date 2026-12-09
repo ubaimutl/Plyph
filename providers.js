@@ -61,13 +61,6 @@ export function validateAdvanced(value = {}) {
     }
     if (value.parameters !== undefined) {
         const parameters = jsonObject(value.parameters, _('Extra request parameters'));
-        const reserved = ['model', 'messages', 'stream', 'stream_options', 'max_tokens',
-            'max_completion_tokens', 'input', 'prompt', 'tools', 'tool_choice', 'functions',
-            'function_call', 'n', '__proto__', 'constructor', 'prototype'];
-        for (const key of Object.keys(parameters)) {
-            if (reserved.includes(key))
-                throw new Error(format(_('“%s” is controlled by Plyph and cannot be overridden here.'), key));
-        }
         if (Object.keys(parameters).length)
             advanced.parameters = parameters;
     }
@@ -102,12 +95,12 @@ export function mergeProviderHeaders(defaults, custom) {
 
 export function applyProviderOptions(profile, body) {
     const advanced = validateAdvanced(profile.advanced);
-    Object.assign(body, advanced.parameters ?? {});
+    const options = {};
     if (advanced.temperature !== undefined)
-        body.temperature = advanced.temperature;
+        options.temperature = advanced.temperature;
     if (advanced.reasoningEffort)
-        body.reasoning_effort = advanced.reasoningEffort;
-    return body;
+        options.reasoning_effort = advanced.reasoningEffort;
+    return {...body, ...options, ...advanced.parameters};
 }
 
 export function readProviders(settings) {
