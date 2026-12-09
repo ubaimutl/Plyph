@@ -733,7 +733,7 @@ export default class PlyphPreferences extends ExtensionPreferences {
         headerEditor.tooltip_text = _('Optional HTTP headers. Values are stored securely in Passwords and Keys.');
         headerEditor.sensitive = !existing;
         const parameterEditor = textEditor(_('Extra request parameters (JSON)'), parameterText, value => { parameterText = value; });
-        parameterEditor.tooltip_text = _('Use non-secret parameters. For example: {"top_p": 0.9}. Conversation, model, and action limits remain controlled by Plyph.');
+        parameterEditor.tooltip_text = _('Use non-secret parameters such as {"top_p": 0.9}. Extra parameters override matching request fields.');
         for (const row of [outputLimit.row, outputLimit.custom, temperature, reasoning, headerEditor, parameterEditor])
             advanced.add_row(row);
         group.add(advanced);

@@ -229,7 +229,7 @@ export class AiClient {
                 outputLimit = maxTokens(text, outputLimit);
         }
         const model = options.model || providerModel(this._settings, provider);
-        if (info.url !== undefined && !model.trim())
+        if (info.url !== undefined && !model.trim() && info.advanced?.parameters?.model === undefined)
             throw new Error(format(_('Choose a model for “%s” in Settings before running an action.'), info.name));
         const promptKey = mode === 'rewrite'
             ? 'prompt-rewrite'
@@ -255,7 +255,7 @@ export class AiClient {
             `input-tokens≈${estimatedTokens}, output-limit=${loggedOutputLimit}`);
         try {
             if (info.url !== undefined)
-                return await this._compatible(info, text, prompt, model, inputMode, outputLimit);
+                return await this._compatible(info, text, prompt, model, inputMode, outputLimit, mode === 'voice-edit');
             if (provider === 'chatgpt') {
                 if (outputLimit)
                     throw new Error(_('ChatGPT does not support output token limits. Set this action’s output limit to Auto.'));
@@ -331,8 +331,8 @@ export class AiClient {
         throw providerError(result, 'ollama', model);
     }
 
-    async _compatible(info, text, prompt, model, inputMode, outputLimit) {
-        const profile = validateProvider({...info, model});
+    async _compatible(info, text, prompt, model, inputMode, outputLimit, optionalTools) {
+        const profile = validateProvider({...info, model}, false);
         const cancellable = this._cancellable;
         const session = this._session;
         const key = await getApiKey(this._settings, info.id, cancellable, true);
@@ -348,15 +348,23 @@ export class AiClient {
         if (info.adapter === 'openrouter')
             defaults['X-Title'] = 'Plyph';
         const body = openAiBody(model, prompt, text, inputMode, outputLimit, info.adapter === 'cerebras');
-        if (info.adapter === 'groq' && model.startsWith('openai/gpt-oss-')) {
+        const requestModel = profile.advanced?.parameters?.model ?? model;
+        if (info.adapter === 'groq' && typeof requestModel === 'string' && requestModel.startsWith('openai/gpt-oss-')) {
             body.reasoning_effort = 'low';
             body.include_reasoning = false;
         }
-        applyProviderOptions(profile, body);
+        const requestBody = applyProviderOptions(profile, body);
+        if (optionalTools) {
+            const {tool_choice: toolChoice, function_call: functionCall} = requestBody;
+            if (toolChoice === 'required' || toolChoice?.type === 'function')
+                requestBody.tool_choice = 'auto';
+            if (functionCall?.name)
+                requestBody.function_call = 'auto';
+        }
         const headers = mergeProviderHeaders(defaults, customHeaders);
         const result = await requestJson(session, `${profile.url}/chat/completions`,
-            headers, body, cancellable, this._settings);
-        return outputOrError(result, info.id, model, inputMode, outputLimit, info.name);
+            headers, requestBody, cancellable, this._settings);
+        return outputOrError(result, info.id, requestBody.model, inputMode, outputLimit, info.name);
     }
 
     async _gemini(text, prompt, model, inputMode, explicitOutputLimit) {

@@ -591,10 +591,83 @@ test('advanced controls are optional, persist through model changes, and validat
     for (const value of [-1, 3, NaN, '0.5'])
         assert.throws(() => c.validateAdvanced({temperature: value}), /Temperature/);
     assert.throws(() => c.validateAdvanced({reasoningEffort: 'unknown'}), /reasoning effort/);
-    for (const key of ['model', 'messages', 'stream', 'max_tokens', 'max_completion_tokens', 'tools', '__proto__'])
-        assert.throws(() => c.validateAdvanced({parameters: JSON.parse(`{"${key}":true}`)}), /cannot be overridden/);
     assert.throws(() => c.validateAdvanced({parameters: []}), /JSON object/);
     assert.equal(JSON.stringify(c.applyProviderOptions({}, {model: 'original'})), '{"model":"original"}');
+});
+
+test('extra parameters override request fields and keep special keys as data', () => {
+    const {context: c} = setup();
+    const parameters = JSON.parse(`{
+        "model": "extra-model",
+        "messages": [{"role": "user", "content": "Extra input"}],
+        "stream": true,
+        "max_completion_tokens": 40,
+        "temperature": 0.8,
+        "reasoning_effort": "high",
+        "functions": [],
+        "function_call": "none",
+        "__proto__": {"inherited": true},
+        "constructor": "extra-value",
+        "prototype": null
+    }`);
+    const profile = {advanced: {temperature: 0.1, reasoningEffort: 'low', parameters}};
+    const body = c.applyProviderOptions(profile, {model: 'default-model', messages: [], stream: false});
+    assert.deepEqual(JSON.parse(JSON.stringify(body)), parameters);
+    assert.equal(body.inherited, undefined);
+});
+
+test('Groq browser search parameters survive saving and reach chat completions', async () => {
+    const {context: c, settings: s, requests} = requestHarness();
+    c.migrateProviders(s, ['groq'], true);
+    const profile = c.resolveProvider(s, 'groq');
+    const parameters = {model: 'openai/gpt-oss-120b', tools: [{type: 'browser_search'}], tool_choice: 'required'};
+    c.saveProvider(s, {...profile, model: '', advanced: {parameters}});
+
+    const client = new c.AiClient(s);
+    assert.equal(await client.transform('Search the web for GNOME release news', 'ask', null,
+        {provider: profile.id, inputMode: 'prompt'}), 'Reply');
+    assert.equal(requests[0].url, 'https://api.groq.com/openai/v1/chat/completions');
+    assert.equal(requests[0].body.model, parameters.model);
+    assert.equal(requests[0].body.reasoning_effort, 'low');
+    assert.deepEqual(requests[0].body.tools, parameters.tools);
+    assert.equal(requests[0].body.tool_choice, parameters.tool_choice);
+    client.destroy();
+});
+
+test('voice editing makes forced tools optional while Ask keeps the saved choice', async () => {
+    const {context: c, settings: s, requests, values} = requestHarness();
+    c.Config = {PACKAGE_VERSION: '51'};
+    c.Extension = class {};
+    vm.runInContext(readFileSync(resolve(root, 'extension.js'), 'utf8')
+        .replace(/^import .*;\n/gm, '')
+        .replace('export default class PlyphExtension', 'globalThis.PlyphExtension = class PlyphExtension'), c);
+    const extension = new c.PlyphExtension();
+    extension._settings = s;
+    const profile = {id: 'custom:tools', name: 'Tools', url: 'https://tools.example/v1', model: 'model'};
+    values.provider = profile.id;
+    const tools = [{type: 'function', function: {name: 'lookup'}}];
+    const choices = [
+        [{tool_choice: 'required'}, {tool_choice: 'auto'}],
+        [{tool_choice: tools[0]}, {tool_choice: 'auto'}],
+        [{function_call: {name: 'lookup'}}, {function_call: 'auto'}],
+        [{tool_choice: 'none'}, {tool_choice: 'none'}],
+        [{}, {}],
+    ];
+    const client = new c.AiClient(s);
+    for (const [saved, expected] of choices) {
+        const parameters = {tools, top_p: 0.9, ...saved};
+        c.saveProvider(s, {...profile, advanced: {parameters}});
+        const cancel = {is_cancelled: () => false, connect: () => 1, disconnect() {}};
+        assert.equal(await extension._editByVoice('Selected text', 'Shorten this', cancel), 'Reply');
+        const {model, messages, ...editParameters} = requests.at(-1).body;
+        assert.equal(model, profile.model);
+        assert.deepEqual(JSON.parse(messages.at(-1).content), {selectedText: 'Selected text', instruction: 'Shorten this'});
+        assert.deepEqual(editParameters, {tools, top_p: 0.9, ...expected});
+        await client.transform('Look this up', 'ask', null, {inputMode: 'prompt'});
+        assert.deepEqual(requests.at(-1).body,
+            {model, messages: [{role: 'user', content: 'Look this up'}], ...parameters});
+    }
+    client.destroy();
 });
 
 test('custom headers validate names and values, merge case-insensitively, and reject transport overrides', () => {
