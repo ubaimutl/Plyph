@@ -762,7 +762,7 @@ export default class NativeTest extends Extension {
             persistent._toggleExpanded({});await delay(100);
             const [expandedWidth] = persistent.get_transformed_size();
             const [blurWidth] = blur.get_transformed_size();
-            const inset = 12 * St.ThemeContext.get_for_stage(global.stage).scale_factor * persistent._popupSize;
+            const inset = 8 * St.ThemeContext.get_for_stage(global.stage).scale_factor;
             assert(Math.abs(expandedWidth - blurWidth - inset) <= 1.5,
                 `Backdrop follows popup resizing (${expandedWidth} − ${blurWidth}, expected ${inset})`);
         }

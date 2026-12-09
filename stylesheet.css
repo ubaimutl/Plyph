@@ -101,7 +101,7 @@
 }
 
 .plyph-floating-toolbar {
-  background-color: rgba(248, 248, 250, 0.96);
+  background-color: #f8f8f8;
   color: #1b1d22;
   border: 1px solid rgba(40, 44, 54, 0.16);
   border-radius: 99px;
@@ -113,7 +113,7 @@
 }
 
 .plyph-floating-toolbar.plyph-surface-light {
-  background-color: rgba(250, 250, 252, 0.96);
+  background-color: #fafafa;
   color: #1d1f24;
   border-color: rgba(30, 34, 42, 0.16);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
@@ -403,7 +403,7 @@
   padding: 4px 9px;
   border-radius: 8px;
   border: 1px solid rgba(40, 44, 54, 0.16);
-  background-color: rgba(248, 248, 250, 0.96);
+  background-color: #f8f8f8;
   color: #1b1d22;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   font-size: 12px;
@@ -411,7 +411,7 @@
 }
 
 .plyph-floating-tooltip.plyph-surface-light {
-  background-color: rgba(250, 250, 252, 0.96);
+  background-color: #fafafa;
   color: #1d1f24;
   border-color: rgba(30, 34, 42, 0.16);
 }
@@ -613,10 +613,11 @@
 
 .plyph-compact-result.plyph-compact-blur {
   background-color: rgba(20, 20, 23, 0.86);
+  border-radius: 10px;
 }
 
 .plyph-compact-result.plyph-compact-blur.plyph-surface-light {
-  background-color: rgba(250, 250, 250, 0.77);
+  background-color: rgba(250, 250, 250, 0.98);
 }
 
 .plyph-compact-result.plyph-surface-light .button {

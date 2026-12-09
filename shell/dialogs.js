@@ -165,8 +165,11 @@ class PopupSurface extends St.BoxLayout {
                 'notify::mapped', () => this._syncStackParent(), this);
             this._sourceWindow.connectObject(
                 'position-changed', () => this._updateStackPlacement(),
-                'size-changed', () => this._updateStackPlacement(), this);
+                'size-changed', () => this._updateStackPlacement(),
+                'workspace-changed', () => this._syncStackParent(),
+                'notify::minimized', () => this._syncStackParent(), this);
             global.display.connectObject('notify::focus-window', () => this._syncStackParent(), this);
+            global.workspace_manager.connectObject('active-workspace-changed', () => this._syncStackParent(), this);
             Main.overview.connectObject(
                 'showing', () => this._syncStackParent(),
                 'hidden', () => this._syncStackParent(), this);
@@ -187,7 +190,7 @@ class PopupSurface extends St.BoxLayout {
 
     _addBackgroundBlur() {
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-        const inset = 6 * scale * (this._popupSize ?? 1);
+        const inset = 4 * scale;
         this._blurSurface = new Clutter.Actor();
         for (const [coordinate, offset] of [
             [Clutter.BindCoordinate.X, inset], [Clutter.BindCoordinate.Y, inset],
@@ -210,6 +213,7 @@ class PopupSurface extends St.BoxLayout {
             this._sourceActor.disconnectObject(this);
             this._sourceWindow.disconnectObject(this);
             global.display.disconnectObject(this);
+            global.workspace_manager.disconnectObject(this);
             Main.overview.disconnectObject(this);
         }
         if (this._monitorsChangedId)
@@ -316,17 +320,23 @@ class PopupSurface extends St.BoxLayout {
     }
 
     _syncStackParent() {
-        const raised = this._sourceActor.mapped && !Main.overview.visible &&
-            this._sourceWindow === global.display.focus_window;
-        const parent = raised ? Main.uiGroup : this._sourceActor;
-        const previous = this._stackHost.get_parent();
-        if (previous === parent)
-            return;
-
         const stackHost = this._stackHost;
-        previous?.remove_child(stackHost);
-        parent.add_child(stackHost);
-        this._placeStackedPopup(raised && previous === this._sourceActor);
+        const previous = stackHost.get_parent();
+        const wasVisible = stackHost.visible;
+        const focusedWindow = global.display.focus_window;
+        const workspace = global.workspace_manager.get_active_workspace();
+        const focused = focusedWindow === this._sourceWindow ||
+            (this._expanded && !focusedWindow && previous === Main.uiGroup && wasVisible);
+        const raised = focused && !this._sourceWindow.minimized && !Main.overview.visible &&
+            this._sourceWindow.located_on_workspace(workspace) && (this._expanded || this._sourceActor.mapped);
+        const parent = raised || this._expanded ? Main.uiGroup : this._sourceActor;
+        stackHost.visible = raised || !this._expanded;
+        if (previous !== parent) {
+            previous?.remove_child(stackHost);
+            parent.add_child(stackHost);
+        }
+        if (previous !== parent || wasVisible !== stackHost.visible)
+            this._placeStackedPopup(raised && (previous === this._sourceActor || !wasVisible));
     }
 
     _updateStackPlacement() {
@@ -1257,7 +1267,11 @@ class extends Base {
         else
             this._expandIcon.icon_name = fallback;
         button.accessible_name = this._expanded ? _('Restore compact preview') : _('Enlarge preview');
+        if (this._expanded && this._sourceWindow && this._stackHost.get_parent() === this._sourceActor)
+            this._sourceWindow.activate(global.get_current_time());
         this._resizePreview();
+        if (this._stackHost)
+            this._syncStackParent();
     }
 
     _adjustSplit(resultHeight) {
