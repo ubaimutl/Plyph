@@ -49,6 +49,7 @@ export default class PlyphExtension extends Extension {
         this._errorDialog = null;
         this._errorDialogDestroyId = null;
         this._previewDialog = null;
+        this._stackedPreviews = new Map();
         this._actionPalette = null;
         this._undo = null;
         this._undoClearId = null;
@@ -162,6 +163,9 @@ export default class PlyphExtension extends Extension {
             this._previewDialog.destroy();
             this._previewDialog = null;
         }
+        for (const preview of this._stackedPreviews.values())
+            preview.destroy();
+        this._stackedPreviews.clear();
         if (this._askDialog) {
             this._askDialog.destroy();
             this._askDialog = null;
@@ -1128,6 +1132,11 @@ export default class PlyphExtension extends Extension {
     _showPreview(output, focusedWindow, primaryText, original = null, options = {}, context = original, action = null, placement = null, canReplace = true, ask = false) {
         if (this._previewDialog)
             this._previewDialog.destroy();
+        const compact = this._settings.get_string('result-preview-style') === 'compact';
+        const sourceActor = compact && this._settings.get_boolean('compact-stack-with-source')
+            ? focusedWindow?.get_compositor_private() : null;
+        if (sourceActor?.get_parent())
+            this._stackedPreviews.get(focusedWindow)?.destroy();
         const refinementClient = new AiClient(this._settings);
         const provider = options.provider || this._settings.get_string('provider');
         const refinementOptions = {...options, provider,
@@ -1165,7 +1174,6 @@ export default class PlyphExtension extends Extension {
                 return refinementClient.transform(input, 'ask', prompt, refinementOptions);
             };
         }
-        const compact = this._settings.get_string('result-preview-style') === 'compact';
         if (compact) {
             const providerName = resolveProvider(this._settings, provider).name;
             refinement.modelLabel = [providerName, refinementOptions.model].filter(Boolean).join(' · ');
@@ -1187,7 +1195,16 @@ export default class PlyphExtension extends Extension {
             }, original, this._settings.get_boolean('preview-show-changes'), refinement);
         if (compact)
             this._configureCompactPreview(dialog, placement);
-        this._previewDialog = dialog;
+        if (sourceActor?.get_parent()) {
+            dialog.attachToSource(focusedWindow, sourceActor);
+            this._stackedPreviews.set(focusedWindow, dialog);
+            dialog.connect('destroy', () => {
+                if (this._stackedPreviews.get(focusedWindow) === dialog)
+                    this._stackedPreviews.delete(focusedWindow);
+            });
+        } else {
+            this._previewDialog = dialog;
+        }
         dialog.open();
         this._restoreDefaultIcon();
         this._hideFloatingButton();
@@ -1530,25 +1547,24 @@ export default class PlyphExtension extends Extension {
 
     _getClipboardText(type) {
         const clipboard = this._clipboard;
-        const pending = this._pendingClipboardReads;
-        if (!clipboard || !pending)
+        if (!clipboard || !this._pendingClipboardReads)
             return Promise.resolve('');
 
-        pending.get(type)?.('');
+        this._pendingClipboardReads.get(type)?.('');
         return new Promise(resolve => {
             const finish = text => {
-                if (pending.get(type) !== finish)
+                if (this._pendingClipboardReads?.get(type) !== finish)
                     return;
                 GLib.Source.remove(id);
-                pending.delete(type);
+                this._pendingClipboardReads.delete(type);
                 resolve(text ?? '');
             };
             const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
-                pending.delete(type);
+                this._pendingClipboardReads.delete(type);
                 resolve('');
                 return GLib.SOURCE_REMOVE;
             });
-            pending.set(type, finish);
+            this._pendingClipboardReads.set(type, finish);
             clipboard.get_text(type, (_clipboard, text) => finish(text));
         });
     }

@@ -15,6 +15,18 @@ import {installTextClipboard} from './clipboard.js';
 
 const SHELL_MAJOR = Number.parseInt(Config.PACKAGE_VERSION, 10);
 
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(value, max));
+}
+
+function stackedPopupBounds(start, length, areaStart, areaLength, popupLength) {
+    const min = areaStart + 12;
+    const max = Math.max(min, areaStart + areaLength - popupLength - 12);
+    const insideMin = Math.max(min, start);
+    const insideMax = Math.min(max, start + length - popupLength);
+    return insideMin <= insideMax ? [insideMin, insideMax] : [min, max];
+}
+
 export const ErrorDialog = GObject.registerClass(
 class ErrorDialog extends ModalDialog.ModalDialog {
     _init(message, onCopy) {
@@ -112,8 +124,16 @@ class PopupSurface extends St.BoxLayout {
         this.set_style(`font-size: ${size}em; padding: ${14 * size}px; spacing: ${10 * size}px;`);
     }
 
+    attachToSource(window, actor) {
+        this._sourceWindow = window;
+        this._sourceActor = actor;
+        this.sourceFrame ??= window.get_frame_rect();
+        this.dismissOutside = false;
+    }
+
     open() {
-        this._monitor = Main.layoutManager.monitors[this.sourceMonitor]
+        const monitor = this._sourceWindow?.get_monitor() ?? this.sourceMonitor;
+        this._monitor = Main.layoutManager.monitors[monitor]
             ?? Main.layoutManager.currentMonitor ?? Main.layoutManager.primaryMonitor;
         this._monitorsChangedId = Main.layoutManager.connect('monitors-changed', () => this._escape?.());
         if (this.dismissOutside) {
@@ -136,6 +156,20 @@ class PopupSurface extends St.BoxLayout {
                 'notify::x', () => this._placePopup(),
                 'notify::y', () => this._placePopup(), this);
             this._resizeGrip?.hide();
+        } else if (this._sourceActor) {
+            this._stackHost = new Clutter.Actor({layout_manager: new Clutter.FixedLayout()});
+            this._stackHost.add_child(this);
+            this._syncStackParent();
+            this._sourceActor.connectObject(
+                'destroy', () => this.close(),
+                'notify::mapped', () => this._syncStackParent(), this);
+            this._sourceWindow.connectObject(
+                'position-changed', () => this._updateStackPlacement(),
+                'size-changed', () => this._updateStackPlacement(), this);
+            global.display.connectObject('notify::focus-window', () => this._syncStackParent(), this);
+            Main.overview.connectObject(
+                'showing', () => this._syncStackParent(),
+                'hidden', () => this._syncStackParent(), this);
         } else {
             Main.uiGroup.add_child(this);
         }
@@ -143,7 +177,8 @@ class PopupSurface extends St.BoxLayout {
             this._addBackgroundBlur();
         this._styleFollowUpHint();
         this._toggleChanges();
-        this._initialFocus?.grab_key_focus();
+        if (!this._sourceWindow || (this.mapped && this._sourceWindow === global.display.focus_window))
+            this._initialFocus?.grab_key_focus();
     }
 
     close() {
@@ -171,14 +206,25 @@ class PopupSurface extends St.BoxLayout {
         if (this._dragTimer)
             GLib.Source.remove(this._dragTimer);
         this._dragTimer = null;
+        if (this._sourceActor) {
+            this._sourceActor.disconnectObject(this);
+            this._sourceWindow.disconnectObject(this);
+            global.display.disconnectObject(this);
+            Main.overview.disconnectObject(this);
+        }
         if (this._monitorsChangedId)
             Main.layoutManager.disconnect(this._monitorsChangedId);
         this._monitorsChangedId = null;
+        this._sourceWindow = null;
+        this._sourceActor = null;
         this._dismissShield?.destroy();
         this._dismissShield = null;
         this._blurSurface?.destroy();
         this._blurSurface = null;
+        const stackHost = this._stackHost;
+        this._stackHost = null;
         super.destroy();
+        stackHost?.destroy();
     }
 
     vfunc_key_press_event(event) {
@@ -209,10 +255,10 @@ class PopupSurface extends St.BoxLayout {
     _startPopupDrag(event, resize = false) {
         if (event.get_button() !== 1 || !this._monitor)
             return Clutter.EVENT_PROPAGATE;
-        if (this._dragTimer)
-            GLib.Source.remove(this._dragTimer);
         const [pressX, pressY] = event.get_coords();
-        const [startX, startY] = this.get_position();
+        const [startX, startY] = this._sourceActor ? this.get_transformed_position() : this.get_position();
+        if (this._sourceWindow)
+            this._monitor = Main.layoutManager.monitors[this._sourceWindow.get_monitor()] ?? this._monitor;
         const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
         const startWidth = this.contentLayout.width / scale;
         const startHeight = [this._scroll, this._divider, this._discussionScroll]
@@ -223,6 +269,8 @@ class PopupSurface extends St.BoxLayout {
         const heightRoom = (area.y + area.height - startY - this.height - 12) / scale;
         let lastX = pressX;
         let lastY = pressY;
+        if (this._dragTimer)
+            GLib.Source.remove(this._dragTimer);
         this._dragTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
             const [x, y, state] = global.get_pointer();
             if (!(state & Clutter.ModifierType.BUTTON1_MASK)) {
@@ -233,6 +281,8 @@ class PopupSurface extends St.BoxLayout {
                 return GLib.SOURCE_CONTINUE;
             lastX = x;
             lastY = y;
+            let left = startX + x - pressX;
+            let top = startY + y - pressY;
             if (resize) {
                 const width = Math.max(360, startWidth + Math.min(widthRoom - 12, (x - pressX) / scale * (rtl ? -1 : 1)));
                 const height = startHeight + Math.min(heightRoom, (y - pressY) / scale);
@@ -240,24 +290,104 @@ class PopupSurface extends St.BoxLayout {
                     width,
                     height: Math.max(40, height),
                 };
-                this._dragPosition = {x: rtl ? startX + (startWidth - width) * scale : startX, y: startY};
-                this._resizePreview();
-            } else {
-                this._dragPosition = {x: startX + x - pressX, y: startY + y - pressY};
-                this._placePopup();
+                left = startX + (rtl ? (startWidth - width) * scale : 0);
+                top = startY;
             }
+            if (this._sourceWindow) {
+                const frame = this._sourceWindow.get_frame_rect();
+                left -= frame.x;
+                top -= frame.y;
+            }
+            this._dragPosition = {x: left, y: top};
+            if (resize)
+                this._resizePreview();
+            else
+                this._placePopup();
             return GLib.SOURCE_CONTINUE;
         });
         return Clutter.EVENT_STOP;
     }
 
     get _popupArea() {
-        return this.notchHost ? Main.layoutManager.getWorkAreaForMonitor(this._monitor.index) : this._monitor;
+        return this.notchHost || this._sourceWindow
+            ? Main.layoutManager.getWorkAreaForMonitor(this._monitor.index) : this._monitor;
+    }
+
+    _syncStackParent() {
+        const raised = this._sourceActor.mapped && !Main.overview.visible &&
+            this._sourceWindow === global.display.focus_window;
+        const parent = raised ? Main.uiGroup : this._sourceActor;
+        const previous = this._stackHost.get_parent();
+        if (previous === parent)
+            return;
+
+        const stackHost = this._stackHost;
+        previous?.remove_child(stackHost);
+        parent.add_child(stackHost);
+        this._placeStackedPopup(raised && previous === this._sourceActor);
+    }
+
+    _updateStackPlacement() {
+        const monitor = Main.layoutManager.monitors[this._sourceWindow.get_monitor()];
+        if (monitor && this._monitor !== monitor) {
+            this._monitor = monitor;
+            this._resizePreview();
+        } else {
+            this._placePopup();
+        }
+    }
+
+    _placeStackedPopup(recall = false) {
+        if (!this._monitor)
+            return;
+
+        const area = this._popupArea;
+        const frame = this._sourceWindow.get_frame_rect();
+        const [, width] = this.get_preferred_width(-1);
+        const [, height] = this.get_preferred_height(width);
+        const drag = this._dragPosition;
+        const bounds = drag || this._expanded ? area : frame;
+        const [minX, maxX] = stackedPopupBounds(bounds.x, bounds.width, area.x, area.width, width);
+        const [minY, maxY] = stackedPopupBounds(bounds.y, bounds.height, area.y, area.height, height);
+        const center = this._expanded ? area : frame;
+        let left = drag ? frame.x + drag.x : center.x + (center.width - width) / 2;
+        let top = drag ? frame.y + drag.y : center.y + (center.height - height) / 2;
+        const anchor = !drag && !this._expanded ? this.selectionAnchor : null;
+        if (anchor) {
+            const anchorX = anchor.x + frame.x - this.sourceFrame.x;
+            const anchorY = anchor.y + frame.y - this.sourceFrame.y;
+            const below = anchorY + 14;
+            const above = anchorY - height - 10;
+            left = anchorX + 12;
+            top = below <= maxY || above < minY ? below : above;
+        }
+
+        left = clamp(left, minX, maxX);
+        top = clamp(top, minY, maxY);
+        if (recall && drag && (left + width <= frame.x || left >= frame.x + frame.width ||
+            top + height <= frame.y || top >= frame.y + frame.height)) {
+            const overlapX = Math.min(64, width, frame.width);
+            const overlapY = Math.min(32, height, frame.height);
+            left = clamp(clamp(left, frame.x - width + overlapX, frame.x + frame.width - overlapX), minX, maxX);
+            top = clamp(clamp(top, frame.y, frame.y + frame.height - overlapY), minY, maxY);
+            this._dragPosition = {x: left - frame.x, y: top - frame.y};
+        }
+
+        if (this._stackHost.get_parent() === this._sourceActor) {
+            const buffer = this._sourceWindow.get_buffer_rect();
+            left -= buffer.x;
+            top -= buffer.y;
+        }
+        this._stackHost.set_position(Math.round(left), Math.round(top));
     }
 
     _placePopup() {
         if (!this._monitor)
             return;
+        if (this._sourceActor) {
+            this._placeStackedPopup();
+            return;
+        }
         const notch = this.notchHost?.actor;
         let notchBounds;
         if (notch && !this._dragPosition) {
@@ -921,7 +1051,8 @@ class extends Base {
             if (this._refinement === refinement && !this._finished) {
                 this._setRefining(false);
                 this._resizePreview();
-                this._refineEntry.grab_key_focus();
+                if (!this._compact)
+                    this._refineEntry.grab_key_focus();
             }
         }
     }
@@ -1067,7 +1198,8 @@ class extends Base {
             if (this._refinement === refinement && !this._finished) {
                 this._setRefining(false);
                 this._resizePreview();
-                this._refineEntry.grab_key_focus();
+                if (!this._compact)
+                    this._refineEntry.grab_key_focus();
             }
         }
     }

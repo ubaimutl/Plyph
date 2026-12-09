@@ -71,6 +71,7 @@
     <key name="toolbar-layout" type="s"><default>'labels'</default></key>
     <key name="toolbar-duration" type="s"><default>'longer'</default></key>
     <key name="compact-dismiss-outside" type="b"><default>false</default></key>
+    <key name="compact-stack-with-source" type="b"><default>false</default></key>
     <key name="compact-background-blur" type="b"><default>false</default></key>
     <key name="compact-popup-scale" type="d">
       <default>1.0</default>
