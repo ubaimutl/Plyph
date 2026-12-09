@@ -1,4 +1,15 @@
+export const BUNDLED_ICONS = [
+    'plyph-custom-symbolic', 'plyph-globe-symbolic', 'plyph-sliders-symbolic',
+    'plyph-summary-symbolic', 'plyph-bullets-symbolic', 'plyph-checklist-symbolic',
+    'plyph-code-symbolic', 'plyph-terminal-symbolic', 'plyph-bug-symbolic',
+    'plyph-mail-symbolic', 'plyph-chat-symbolic', 'plyph-send-symbolic',
+    'plyph-idea-symbolic', 'plyph-book-symbolic', 'plyph-search-symbolic',
+    'plyph-scissors-symbolic', 'plyph-briefcase-symbolic', 'plyph-smiley-symbolic',
+    'plyph-check-symbolic', 'plyph-star-symbolic',
+];
+
 export const ACTION_ICONS = [
+    ...BUNDLED_ICONS,
     'system-run-symbolic', 'edit-find-symbolic', 'document-edit-symbolic',
     'tools-check-spelling-symbolic', 'dialog-question-symbolic', 'web-browser-symbolic',
     'accessories-text-editor-symbolic', 'utilities-terminal-symbolic', 'starred-symbolic',
@@ -9,6 +20,10 @@ export const ACTION_ICONS = [
     'media-view-subtitles-symbolic', 'document-send-symbolic', 'document-save-symbolic',
     'view-refresh-symbolic', 'view-pin-symbolic', 'go-jump-symbolic',
 ];
+
+export function isBundledIcon(name) {
+    return typeof name === 'string' && BUNDLED_ICONS.includes(name);
+}
 
 export function readActions(settings) {
     const actions = JSON.parse(settings.get_string('custom-actions'));

@@ -84,7 +84,7 @@
     <key name="show-floating-button" type="b"><default>true</default></key>
     <key name="floating-toolbar-scale" type="d">
       <default>1.0</default>
-      <range min="1.0" max="2.0"/>
+      <range min="0.75" max="2.0"/>
       <summary>Floating toolbar scale</summary>
       <description>Size of the selection toolbar. 1.0 preserves the default size.</description>
     </key>

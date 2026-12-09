@@ -243,9 +243,11 @@ for (const version of versions) {
         const e = shell.extension;
         e.enable();
         const toolbar = e._floatingButton;
+        shell.values['ask-shortcut'] = ['<Control><Shift>a'];
         toolbar.toggleExpanded();
         assert.equal(toolbar.expanded, true);
         assert.equal(toolbar._actionsBox.children.length, 4);
+        assert.equal(toolbar._shortcutHint({mode: 'ask'}), 'Ctrl+Shift+A');
         const actions = [];
         e._run = mode => actions.push(mode);
         toolbar._actionsBox.children[0].emit('clicked');

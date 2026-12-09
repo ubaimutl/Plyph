@@ -33,6 +33,7 @@ function setup() {
     const window = new Signals();
     window.userTime = 1;
     window.get_user_time = () => window.userTime;
+    window.get_monitor = () => 0;
     display.focus_window = window;
     display.get_selection = () => selection;
     stage.get_key_focus = () => null;
@@ -72,6 +73,7 @@ function setup() {
         destroy() { this.hide(); this.handlers.clear(); }
         contains(actor) { return actor === this; }
         applyAppearance() {}
+        setAvailableHeight(height) { this.availableHeight = height; }
         remove_transition() {}
         add_style_class_name() {}
         remove_style_class_name() {}
@@ -91,7 +93,9 @@ function setup() {
         ModalDialog: {ModalDialog: class {}},
         Extension: class {},
         Main: {overview, layoutManager: {
-            uiGroup: {add_child() {}}, currentMonitor: {x: 0, y: 0, width: 1920, height: 1080},
+            uiGroup: {add_child() {}}, monitors: [],
+            currentMonitor: {index: 0, x: 0, y: 0, width: 1920, height: 1080},
+            getWorkAreaForMonitor: () => ({x: 0, y: 24, width: 1920, height: 1056}),
         }},
         global: {display, stage, get_pointer: () => pointer},
     });
@@ -132,6 +136,15 @@ function deferred() {
     const promise = new Promise(r => { resolve = r; });
     return {promise, resolve};
 }
+
+test('uses the work area to size and position the selection toolbar', async () => {
+    const {extension: e, pointer} = setup();
+    pointer[0] = 1919;
+    pointer[1] = 0;
+    await e._handleSelectionChange();
+    assert.equal(e._floatingButton.availableHeight, 1040);
+    assert.deepEqual(e._floatingButton.get_transformed_position(), [1872, 32]);
+});
 
 for (const signal of ['notify::user-time', 'unmanaged', 'position-changed', 'size-changed']) {
     test(`dismisses immediately on source-window ${signal}, without a stage event`, async () => {
