@@ -117,6 +117,7 @@ function createShell(version) {
         insert_child_at_index(child, index) { this.children.splice(index, 0, child); child.parent = this; }
         set_child(child) { this.destroy_all_children(); this.add_child(child); }
         set_style(value) { this.style = value; }
+        get_theme_node() { return {get_vertical_padding: () => 0, get_border_width: () => 0}; }
         ensure_style() {}
         set_size(width, height) { Object.assign(this, {width, height}); }
         set_position(x, y) { Object.assign(this, {x, y}); }
@@ -214,6 +215,7 @@ function createShell(version) {
         'action-palette-position': 'disabled', 'feedback-position': 'bottom-center',
     };
     settings.get_string = key => values[key] ?? '';
+    settings.get_strv = key => values[key] ?? [];
     settings.get_boolean = key => values[key] ?? false;
     settings.get_double = key => values[key];
     settings.get_int = key => values[key] ?? (key === 'toolbar-radius' ? 12 : 0);
@@ -242,8 +244,10 @@ function createShell(version) {
     const panel = new Actor();
     const Main = {
         overview, uiGroup, sessionMode: new Signals(),
-        layoutManager: Object.assign(new Signals(),
-            {uiGroup, currentMonitor: {x: 0, y: 0, width: 1920, height: 1080}, monitors: []}),
+        layoutManager: Object.assign(new Signals(), {
+            uiGroup, currentMonitor: {index: 0, x: 0, y: 0, width: 1920, height: 1080}, monitors: [],
+            getWorkAreaForMonitor(index) { return this.monitors[index] ?? this.currentMonitor; },
+        }),
         panel: {addToStatusArea: (_uuid, actor) => panel.add_child(actor)},
         wm: {
             addKeybinding(name, _settings, _flags, _mode, callback) {
@@ -270,7 +274,7 @@ function createShell(version) {
             PolicyType: {NEVER: 2, AUTOMATIC: 1},
             ThemeContext: {get_for_stage: () => ({scale_factor: values['test-scale'] ?? 1})},
             BoxLayout: Actor, Bin: Actor, Widget: Actor, Button: Actor, Icon: Actor, Label: Actor, Entry: Actor, ScrollView: Actor,
-            Side: {TOP: 0}, ClipboardType: {PRIMARY: 0, CLIPBOARD: 1},
+            Side: {TOP: 0, BOTTOM: 2}, ClipboardType: {PRIMARY: 0, CLIPBOARD: 1},
             Clipboard: {get_default: () => ({
                 set_text: (type, text) => clipboard.set(type, text),
                 get_text: (type, callback) => {

@@ -127,7 +127,6 @@ export class DictationNotch {
         }
         const left = anchor.right ? x - width : x;
         const top = anchor.bottom ? y - height : y;
-        // Pin the same edge as the content grows, and keep the whole surface in reach.
         this.actor.set_position(
             Math.round(Math.max(area.x + margin, Math.min(left, area.x + area.width - width - margin))),
             Math.round(Math.max(area.y + margin, Math.min(top, area.y + area.height - height - margin))));

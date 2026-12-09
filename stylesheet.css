@@ -101,49 +101,96 @@
 }
 
 .plyph-floating-toolbar {
-  background-color: rgba(248, 248, 250, 0.97);
+  background-color: #f8f8f8;
   color: #1b1d22;
-  border: 1px solid rgba(70, 76, 88, 0.28);
+  border: 1px solid rgba(40, 44, 54, 0.16);
   border-radius: 99px;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2);
-  padding: 2px;
-  font-size: 12px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.20);
+  padding: 0.27em;
+  spacing: 0.35em;
+  font-size: 13px;
   font-weight: 500;
 }
 
+.plyph-floating-toolbar.plyph-surface-light {
+  background-color: #fafafa;
+  color: #1d1f24;
+  border-color: rgba(30, 34, 42, 0.16);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+}
+
+.plyph-floating-toolbar.plyph-surface-dark {
+  background-color: #141417;
+  color: #f4f4f6;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.44);
+}
+
+.plyph-floating-strip {
+  spacing: 0.35em;
+}
+
 .plyph-floating-logo {
-  min-width: 18px;
-  min-height: 18px;
-  padding: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  min-width: 1.23em;
+  min-height: 1.23em;
+  padding: 0.38em;
+  border: 1px solid transparent;
   border-radius: 99px;
-  background-color: #0b0d10;
+  background-color: #090a0d;
+  background-image: none;
+  box-shadow: none;
   color: white;
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-logo {
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .plyph-floating-logo:hover,
 .plyph-floating-logo:focus,
 .plyph-floating-logo:active {
-  background-color: #202329;
-  border-color: rgba(255, 255, 255, 0.35);
+  background-color: #22242a;
 }
 
 .plyph-floating-logo-icon {
-  icon-size: 18px;
+  icon-size: 1.23em;
   color: white;
 }
 
+.plyph-floating-divider {
+  background-color: rgba(27, 29, 34, 0.14);
+}
+
+.plyph-floating-divider.horizontal {
+  width: 1px;
+  height: 1.08em;
+  margin: 0 0.15em;
+}
+
+.plyph-floating-divider.vertical {
+  width: 1.23em;
+  height: 1px;
+  margin: 0.15em 0;
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-divider {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
 .plyph-floating-actions {
-  spacing: 3px;
-  margin-left: 3px;
+  spacing: 0.15em;
+}
+
+.plyph-floating-more-group {
+  spacing: 0.31em;
 }
 
 .plyph-floating-status {
-  padding: 4px 10px 4px 6px;
+  padding: 0.31em 0.77em 0.31em 0.46em;
 }
 
 .plyph-floating-status-label {
-  max-width: 300px;
+  max-width: 23em;
 }
 
 .plyph-floating-logo-icon.success {
@@ -154,6 +201,10 @@
   color: #177245;
 }
 
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-status.success {
+  color: #6ee7a0;
+}
+
 .plyph-floating-logo-icon.error {
   color: #ff7b63;
 }
@@ -162,74 +213,250 @@
   color: #b42330;
 }
 
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-status.error {
+  color: #ff8b78;
+}
+
 .plyph-floating-action-btn {
-  padding: 5px;
-  min-width: 18px;
-  min-height: 18px;
+  padding: 0.38em 0.69em;
+  min-width: 1.23em;
+  min-height: 1.23em;
   border: none;
-  border-radius: 6px;
+  border-radius: 99px;
   background-color: transparent;
+  background-image: none;
+  box-shadow: none;
   color: #1b1d22;
+}
+
+.plyph-floating-action-btn.icon-only {
+  padding: 0.38em;
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-btn {
+  color: #f4f4f6;
 }
 
 .plyph-floating-action-btn:hover,
 .plyph-floating-action-btn:focus {
-  background-color: rgba(128, 128, 128, 0.18);
+  background-color: rgba(27, 29, 34, 0.09);
 }
 
 .plyph-floating-action-btn:active {
-  background-color: rgba(128, 128, 128, 0.28);
+  background-color: rgba(27, 29, 34, 0.16);
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-btn:hover,
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-btn:focus {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-btn:active {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+
+.plyph-floating-more:checked,
+.plyph-floating-more:checked:hover,
+.plyph-floating-more:checked:focus {
+  background-color: rgba(53, 132, 228, 0.18);
+  color: #1c71d8;
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-more:checked,
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-more:checked:hover,
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-more:checked:focus {
+  background-color: rgba(53, 132, 228, 0.28);
+  color: #78aeed;
 }
 
 .plyph-floating-action-content {
-  spacing: 4px;
+  spacing: 0.38em;
 }
 
 .plyph-floating-action-icon {
-  icon-size: 16px;
+  icon-size: 1.23em;
   color: inherit;
 }
 
+.plyph-floating-action-label {
+  max-width: 10em;
+}
 
-.plyph-floating-toolbar.plyph-toolbar-scale-125 { border-width: 1.25px; font-size: 15px; padding: 2.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-logo { border-width: 1.25px; padding: 5px; min-width: 22.5px; min-height: 22.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-logo-icon { icon-size: 22.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-actions { spacing: 3.75px; margin-left: 3.75px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-action-btn { border-radius: 7.5px; padding: 6.25px; min-width: 22.5px; min-height: 22.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-action-content { spacing: 5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-action-icon { icon-size: 20px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-status { padding: 5px 12.5px 5px 7.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-125 .plyph-floating-status-label { max-width: 375px; }
+.plyph-floating-ext-divider {
+  background-color: rgba(27, 29, 34, 0.12);
+}
 
-.plyph-floating-toolbar.plyph-toolbar-scale-150 { border-width: 1.5px; font-size: 18px; padding: 3px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-logo { border-width: 1.5px; padding: 6px; min-width: 27px; min-height: 27px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-logo-icon { icon-size: 27px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-actions { spacing: 4.5px; margin-left: 4.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-action-btn { border-radius: 9px; padding: 7.5px; min-width: 27px; min-height: 27px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-action-content { spacing: 6px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-action-icon { icon-size: 24px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-status { padding: 6px 15px 6px 9px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-150 .plyph-floating-status-label { max-width: 450px; }
+.plyph-floating-ext-divider.horizontal {
+  height: 1px;
+  margin: 0 0.31em;
+}
 
-.plyph-floating-toolbar.plyph-toolbar-scale-175 { border-width: 1.75px; font-size: 21px; padding: 3.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-logo { border-width: 1.75px; padding: 7px; min-width: 31.5px; min-height: 31.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-logo-icon { icon-size: 31.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-actions { spacing: 5.25px; margin-left: 5.25px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-action-btn { border-radius: 10.5px; padding: 8.75px; min-width: 31.5px; min-height: 31.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-action-content { spacing: 7px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-action-icon { icon-size: 28px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-status { padding: 7px 17.5px 7px 10.5px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-175 .plyph-floating-status-label { max-width: 525px; }
+.plyph-floating-ext-divider.vertical {
+  width: 1px;
+  margin: 0.31em 0;
+}
 
-.plyph-floating-toolbar.plyph-toolbar-scale-200 { border-width: 2px; font-size: 24px; padding: 4px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-logo { border-width: 2px; padding: 8px; min-width: 36px; min-height: 36px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-logo-icon { icon-size: 36px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-actions { spacing: 6px; margin-left: 6px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-action-btn { border-radius: 12px; padding: 10px; min-width: 36px; min-height: 36px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-action-content { spacing: 8px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-action-icon { icon-size: 32px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-status { padding: 8px 20px 8px 12px; }
-.plyph-floating-toolbar.plyph-toolbar-scale-200 .plyph-floating-status-label { max-width: 600px; }
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-ext-divider {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.plyph-floating-extended-panel {
+  min-width: 20em;
+  spacing: 0.31em;
+}
+
+.plyph-floating-extended-scroll {
+  max-height: 18em;
+}
+
+.plyph-floating-extended-list {
+  spacing: 0.15em;
+  padding: 0.23em;
+}
+
+.plyph-floating-ext-row {
+  padding: 0.38em 0.62em;
+  min-height: 1.23em;
+  border: none;
+  border-radius: 0.54em;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: inherit;
+}
+
+.plyph-floating-ext-row:hover,
+.plyph-floating-ext-row:focus {
+  background-color: #3584e4;
+  color: #ffffff;
+}
+
+.plyph-floating-ext-row:active {
+  background-color: #1c71d8;
+  color: #ffffff;
+}
+
+.plyph-floating-ext-row-box {
+  spacing: 0.54em;
+}
+
+.plyph-floating-ext-icon {
+  icon-size: 1.23em;
+  color: rgba(27, 29, 34, 0.65);
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-ext-icon {
+  color: rgba(244, 244, 246, 0.72);
+}
+
+.plyph-floating-ext-row:hover .plyph-floating-ext-icon,
+.plyph-floating-ext-row:focus .plyph-floating-ext-icon,
+.plyph-floating-ext-row:active .plyph-floating-ext-icon {
+  color: #ffffff;
+}
+
+.plyph-floating-ext-label {
+  font-weight: 400;
+  max-width: 15em;
+}
+
+.plyph-floating-ext-shortcut {
+  font-size: 0.85em;
+  font-weight: 500;
+  color: rgba(27, 29, 34, 0.52);
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-ext-shortcut {
+  color: rgba(244, 244, 246, 0.56);
+}
+
+.plyph-floating-ext-row:hover .plyph-floating-ext-shortcut,
+.plyph-floating-ext-row:focus .plyph-floating-ext-shortcut,
+.plyph-floating-ext-row:active .plyph-floating-ext-shortcut {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.plyph-floating-ext-sep {
+  height: 1px;
+  margin: 0.23em 0.46em;
+  background-color: rgba(27, 29, 34, 0.11);
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-ext-sep {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.plyph-floating-ext-provider {
+  padding: 0.18em 0.73em 0.27em;
+  font-size: 0.85em;
+  font-weight: 500;
+  color: rgba(27, 29, 34, 0.55);
+  max-width: 22em;
+}
+
+.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-ext-provider {
+  color: rgba(244, 244, 246, 0.58);
+}
+
+.plyph-floating-tooltip {
+  spacing: 6px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(40, 44, 54, 0.16);
+  background-color: #f8f8f8;
+  color: #1b1d22;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.plyph-floating-tooltip.plyph-surface-light {
+  background-color: #fafafa;
+  color: #1d1f24;
+  border-color: rgba(30, 34, 42, 0.16);
+}
+
+.plyph-floating-tooltip.plyph-surface-dark {
+  background-color: #1a1a1e;
+  color: #f4f4f6;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.plyph-floating-tooltip-shortcut {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  background-color: rgba(27, 29, 34, 0.08);
+  color: rgba(27, 29, 34, 0.68);
+}
+
+.plyph-floating-tooltip.plyph-surface-dark .plyph-floating-tooltip-shortcut {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: rgba(244, 244, 246, 0.78);
+}
+
+.plyph-floating-toolbar.plyph-toolbar-scale-75 { font-size: 9.75px; }
+.plyph-floating-toolbar.plyph-toolbar-scale-125 { font-size: 16.25px; }
+.plyph-floating-toolbar.plyph-toolbar-scale-150 { font-size: 19.5px; }
+.plyph-floating-toolbar.plyph-toolbar-scale-175 { font-size: 22.75px; }
+.plyph-floating-toolbar.plyph-toolbar-scale-200 { font-size: 26px; }
+
+.plyph-floating-toolbar.plyph-toolbar-scale-75 .plyph-floating-logo-icon,
+.plyph-floating-toolbar.plyph-toolbar-scale-75 .plyph-floating-action-icon,
+.plyph-floating-toolbar.plyph-toolbar-scale-75 .plyph-floating-ext-icon {
+  icon-size: 14px;
+}
+
+.plyph-floating-toolbar.plyph-toolbar-scale-75 .plyph-floating-action-label,
+.plyph-floating-toolbar.plyph-toolbar-scale-75 .plyph-floating-ext-label {
+  font-size: 11px;
+}
+
+.plyph-floating-toolbar.plyph-toolbar-scale-75 .plyph-floating-ext-shortcut,
+.plyph-floating-toolbar.plyph-toolbar-scale-75 .plyph-floating-ext-provider {
+  font-size: 9.5px;
+}
 
 .plyph-preview-dialog {
   padding: 16px;
@@ -355,9 +582,9 @@
   spacing: 10px;
   padding: 14px;
   border-radius: 14px;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  background-color: #2e2e31;
-  color: #f5f5f6;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: #141417;
+  color: #f4f4f6;
   box-shadow: 0 5px 22px rgba(0, 0, 0, 0.32);
 }
 
@@ -378,27 +605,22 @@
   font-size: 1em;
 }
 
-.plyph-floating-toolbar.plyph-surface-dark {
-  background-color: #252529;
-  color: #f4f4f6;
-}
-
-.plyph-floating-toolbar.plyph-surface-light,
 .plyph-compact-result.plyph-surface-light {
   background-color: #fafafa;
+  border-color: rgba(128, 128, 128, 0.35);
   color: #232326;
 }
 
 .plyph-compact-result.plyph-compact-blur {
-  background-color: rgba(46, 46, 49, 0.75);
+  background-color: rgba(20, 20, 23, 0.86);
+  border-radius: 10px;
 }
 
 .plyph-compact-result.plyph-compact-blur.plyph-surface-light {
-  background-color: rgba(250, 250, 250, 0.77);
+  background-color: rgba(250, 250, 250, 0.98);
 }
 
-.plyph-compact-result.plyph-surface-light .button,
-.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-btn {
+.plyph-compact-result.plyph-surface-light .button {
   color: inherit;
 }
 
@@ -431,12 +653,6 @@
   color: #55555d;
 }
 
-.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-icon {
-  color: #f4f4f6;
-}
-
-.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-btn:hover,
-.plyph-floating-toolbar.plyph-surface-dark .plyph-floating-action-btn:focus,
 .plyph-compact-result .button:active,
 .plyph-compact-result .button:checked {
   background-color: rgba(128, 128, 128, 0.25);
@@ -519,7 +735,7 @@
 
 .plyph-compact-result .plyph-compact-tool,
 .plyph-compact-result .plyph-compact-close {
-  background-color: #2e2e31;
+  background-color: #141417;
   background-image: none;
   border: none;
   box-shadow: none;
@@ -533,7 +749,7 @@
 .plyph-compact-result .plyph-compact-tool:hover,
 .plyph-compact-result .plyph-compact-tool:active,
 .plyph-compact-result .plyph-compact-close:hover {
-  background-color: #414145;
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .plyph-compact-result.plyph-surface-light .plyph-compact-tool:hover,
@@ -612,8 +828,8 @@
 }
 
 .plyph-compact-result .plyph-composer-scroll {
-  background-color: #37373d;
-  border: 1px solid #6a6a72;
+  background-color: #202024;
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 7px;
 }
 
@@ -739,10 +955,10 @@
 .plyph-dictation-notch {
     spacing: 5px;
     padding: 4px 5px;
-    border: 1px solid rgba(218, 222, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 22px;
-    background-color: #282a33;
-    color: #f7f7f8;
+    background-color: #141417;
+    color: #f4f4f6;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
 }
 
@@ -750,18 +966,18 @@
     width: 36px;
     height: 32px;
     border-radius: 15px;
-    color: #f1f2fa;
+    color: inherit;
 }
 
 .plyph-dictation-button:hover,
 .plyph-dictation-button:focus {
-    background-color: rgba(195, 205, 255, 0.18);
+    background-color: rgba(255, 255, 255, 0.12);
 }
 
 .plyph-dictation-divider {
     width: 1px;
     height: 16px;
-    background-color: rgba(218, 222, 255, 0.24);
+    background-color: rgba(255, 255, 255, 0.16);
 }
 
 .plyph-dictation-details {
