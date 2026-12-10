@@ -125,11 +125,7 @@ async function run() {
     const headers = all.find(w => w instanceof Adw.PreferencesRow && w.title === 'Custom headers (JSON)');
     const parameters = all.find(w => w instanceof Adw.PreferencesRow && w.title === 'Extra request parameters (JSON)');
     headers._buffer.set_text('{"X-Test-Key":"native-secret"}', -1);
-    parameters._buffer.set_text('{"stream":true}', -1);
-    all.find(w => w instanceof Gtk.Button && w.label === 'Save').emit('clicked');
-    await wait(80);
-    assert(!providers.readProviders(settings).some(p => p.name === 'Local test provider'), 'reserved request fields fail validation before saving');
-    parameters._buffer.set_text('{"top_p":0.8}', -1);
+    parameters._buffer.set_text('{"stream":true,"top_p":0.8}', -1);
     all.find(w => w instanceof Gtk.Button && w.label === 'Save').emit('clicked');
     await wait(180);
     const custom = providers.readProviders(settings).find(p => p.name === 'Local test provider');
@@ -137,7 +133,8 @@ async function run() {
     assert(prefs._providerChoices.some(p => p.id === custom.id), 'open provider selectors refresh');
     assert(custom.model === '', 'native Save accepts a connection without a model');
     assert(custom.advanced.outputLimit === 6500 && custom.advanced.temperature === 0.4 && custom.advanced.reasoningEffort === 'low' &&
-        custom.advanced.parameters.top_p === 0.8, 'native Save persists advanced request controls');
+        custom.advanced.parameters.top_p === 0.8 && custom.advanced.parameters.stream === true,
+        'native Save persists extra request parameters, including streaming');
     assert(!settings.get_string('custom-providers').includes('native-secret'), 'custom header values stay out of GSettings');
     assert((await secrets.getProviderHeaders(custom))['X-Test-Key'] === 'native-secret', 'custom headers use the credential store');
     const active = widgets(window).find(w => w instanceof Adw.ComboRow && w.title === 'Active provider');

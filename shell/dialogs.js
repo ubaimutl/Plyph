@@ -176,7 +176,7 @@ class PopupSurface extends St.BoxLayout {
         } else {
             Main.uiGroup.add_child(this);
         }
-        if (SHELL_MAJOR === 51 && this.blurBackground && Shell.BlurEffect)
+        if (SHELL_MAJOR === 51 && this.blurBackground)
             this._addBackgroundBlur();
         this._styleFollowUpHint();
         this._toggleChanges();
@@ -440,7 +440,7 @@ class PopupSurface extends St.BoxLayout {
 
 const resultView = (Base, name) => GObject.registerClass({GTypeName: name},
 class extends Base {
-    _init(result, onReplace, onCopy, onCopySelection, onCancel, onClose, original = null, showChanges = false, refinement = null, presentation = {}) {
+    _init(result, onReplace, onCopy, onCancel, onClose, original = null, showChanges = false, refinement = null, presentation = {}) {
         super._init({destroyOnClose: true, styleClass: 'plyph-preview-dialog'});
         if (!this._compact)
             this.contentLayout.get_parent().set_style('padding: 16px; spacing: 12px; min-width: 0; min-height: 0;');
@@ -461,7 +461,6 @@ class extends Base {
         this._finished = false;
         this._onClose = onClose;
         this._onReplace = onReplace;
-        this._onCopySelection = onCopySelection;
         this._expanded = false;
         this._splitRatio = null;
         this._discussion = [];
@@ -626,20 +625,28 @@ class extends Base {
                 this._dividerPan = new Clutter.PanGesture();
                 this._dividerPan.set_begin_threshold(0);
                 this._dividerPan.set_required_button(1);
-                this._dividerPanIds = [this._dividerPan.connect('recognize', () => {
-                    this._endDividerDrag();
-                    this._dividerStartHeight = this._scroll.height / St.ThemeContext.get_for_stage(global.stage).scale_factor;
-                    this._dividerStartY = this._dividerPan.get_begin_centroid_abs().y;
-                    this._dividerGrab = global.stage.grab(this._divider);
-                    this._divider.add_style_pseudo_class('active');
-                    this._divider.grab_key_focus();
-                    return Clutter.EVENT_STOP;
-                }), this._dividerPan.connect('pan-update', () => {
-                    if (!this._dividerGrab)
-                        return;
-                    const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
-                    this._adjustSplit(this._dividerStartHeight + (this._dividerPan.get_centroid_abs().y - this._dividerStartY) / scale);
-                }), this._dividerPan.connect('end', () => this._endDividerDrag())];
+                let startHeight, startY;
+                const endDrag = () => this._endDividerDrag();
+                this._dividerPanIds = [
+                    this._dividerPan.connect('recognize', () => {
+                        this._endDividerDrag();
+                        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+                        startHeight = this._scroll.height / scale;
+                        startY = this._dividerPan.get_begin_centroid_abs().y;
+                        this._dividerGrab = global.stage.grab(this._divider);
+                        this._divider.add_style_pseudo_class('active');
+                        this._divider.grab_key_focus();
+                    }),
+                    this._dividerPan.connect('pan-update', () => {
+                        if (!this._dividerGrab)
+                            return;
+                        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+                        const deltaY = this._dividerPan.get_centroid_abs().y - startY;
+                        this._adjustSplit(startHeight + deltaY / scale);
+                    }),
+                    this._dividerPan.connect('end', endDrag),
+                    this._dividerPan.connect('cancel', endDrag),
+                ];
                 this._divider.add_action(this._dividerPan);
                 this._dividerKeys = new Clutter.KeyController();
                 this._dividerKeys.set_trigger_keybindings(false);
@@ -1543,7 +1550,6 @@ class extends Base {
         this._selectionStyle?.destroy();
         this._selectionStyle = null;
         this._onReplace = null;
-        this._onCopySelection = null;
         this._resultClipboard = null;
         this._diffClipboard = null;
         this._onClose = null;

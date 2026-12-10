@@ -39,6 +39,8 @@ After saving, use **Refresh models** to choose a model, or enter a model ID manu
 
 **Edit selected text by voice** makes forced tool calls optional for the edit request. Ask and other actions use the saved tool settings as entered.
 
+When extra JSON sets `"stream": true`, Plyph reads the streamed reply and displays the completed text.
+
 For **Output limit**, leave **Provider default** selected to let the service choose the limit. You can also set a token cap under **Advanced**. Built-in actions and actions set to **Auto** use this provider setting. An explicit action limit takes precedence.
 
 You can save multiple connections to the same or different services. Each has its own endpoint, credentials, and model, and can be selected as the active provider or used by an individual action.
