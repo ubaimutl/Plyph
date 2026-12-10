@@ -1083,7 +1083,6 @@ export default class PlyphExtension extends Extension {
                 this._clipboard.set_text(St.ClipboardType.CLIPBOARD, result);
                 this._dictation.showCompletion(session, _('Copied'));
             },
-            selection => this._clipboard.set_text(St.ClipboardType.CLIPBOARD, selection),
             null,
             null,
             session.selection?.text ?? null, edit, null, {
@@ -1203,8 +1202,6 @@ export default class PlyphExtension extends Extension {
                 this._setIcon('emblem-ok-symbolic', 1200);
                 this._showFeedback(_('Copied'));
             },
-            selection =>
-                this._clipboard.set_text(St.ClipboardType.CLIPBOARD, selection),
             null,
             () => {
                 if (this._previewDialog === dialog)

@@ -314,8 +314,7 @@ for (const version of versions) {
         const shell = createShell(version);
         const calls = [];
         const dialog = new shell.ResultDialog('Original', text => calls.push(['replace', text]),
-            text => calls.push(['copy', text]), text => calls.push(['selection', text]),
-            () => calls.push(['cancel']), () => calls.push(['close']));
+            text => calls.push(['copy', text]), () => calls.push(['cancel']), () => calls.push(['close']));
         dialog.open();
         assert.match(dialog.contentLayout.get_parent().style, /padding: 16px/);
         assert.match(dialog.contentLayout.style, /padding: 0/);
@@ -355,7 +354,7 @@ for (const version of versions) {
 
     check('preview starts roomy and grows with measured result and diff content up to screen space', () => {
         const shell = createShell(version);
-        const dialog = new shell.ResultDialog('Short', () => {}, () => {}, () => {}, null, null, 'Original');
+        const dialog = new shell.ResultDialog('Short', () => {}, () => {}, null, null, 'Original');
         assert.equal(dialog._scroll.height, 260);
         assert.ok(dialog._scroll.width >= 600);
         let measuredWidth;
@@ -381,7 +380,7 @@ for (const version of versions) {
     check('preview change preference and labels reflect actual differences', () => {
         const shell = createShell(version);
         for (const enabled of [false, true]) {
-            const dialog = new shell.ResultDialog('new', () => {}, () => {}, () => {}, null, null, 'old', enabled);
+            const dialog = new shell.ResultDialog('new', () => {}, () => {}, null, null, 'old', enabled);
             assert.equal(dialog._showChanges, enabled);
             assert.equal(dialog._changesButton.label, enabled ? 'Show result' : 'Show changes');
             dialog._changesButton.checked = !enabled;
@@ -399,11 +398,11 @@ for (const version of versions) {
             assert.equal(dialog._changesButton.reactive, true);
             dialog.destroy();
         }
-        const identical = new shell.ResultDialog('same', () => {}, () => {}, () => {}, null, null, 'same', true);
+        const identical = new shell.ResultDialog('same', () => {}, () => {}, null, null, 'same', true);
         assert.equal(identical._changesButton.label, 'No changes');
         assert.equal(identical._showChanges, false);
         identical.destroy();
-        const prompt = new shell.ResultDialog('answer', () => {}, () => {}, () => {}, null, null, null, true);
+        const prompt = new shell.ResultDialog('answer', () => {}, () => {}, null, null, null, true);
         assert.equal(prompt._showChanges, false);
         assert.equal(prompt._changesButton, undefined);
         prompt.destroy();
@@ -415,7 +414,7 @@ for (const version of versions) {
         for (const operation of ['copy', 'replace']) {
             const calls = [];
             const dialog = new shell.ResultDialog('The dog sleeps.', text => calls.push(['replace', text]),
-                text => calls.push(['copy', text]), () => {}, null, null, 'The cat sleeps.');
+                text => calls.push(['copy', text]), null, null, 'The cat sleeps.');
             assert.equal(dialog._scroll.height, 260);
             assert.equal(dialog.styleClass, 'plyph-preview-dialog');
             dialog._changesButton.checked = true;
@@ -434,7 +433,7 @@ for (const version of versions) {
             dialog.buttons[operation === 'copy' ? 1 : 2].action();
             assert.deepEqual(calls, [[operation, 'The bird sleeps.']]);
         }
-        const prompt = new shell.ResultDialog('Generated answer', () => {}, () => {}, () => {}, null, null);
+        const prompt = new shell.ResultDialog('Generated answer', () => {}, () => {}, null, null);
         assert.equal(prompt._changesButton, undefined);
         assert.equal(prompt._scroll.height, 260);
         prompt.destroy();
@@ -515,7 +514,7 @@ for (const version of versions) {
         const calls = [];
         let destroyed = 0;
         const dialog = new shell.ResultDialog('First result', text => calls.push(['replace', text]),
-            () => {}, () => {}, null, null, 'Original', true, {
+            () => {}, null, null, 'Original', true, {
                 run: async (text, instruction) => { calls.push([text, instruction]); return 'Refined result'; },
                 destroy: () => destroyed++,
             });
@@ -575,7 +574,7 @@ for (const version of versions) {
         let destroyed = 0;
         let applied = false;
         const dialog = new shell.ResultDialog('Keep me', () => { applied = true; },
-            () => {}, () => {}, null, null, 'Original', false, {
+            () => {}, null, null, 'Original', false, {
                 run: () => { requests++; return new Promise(done => { resolve = done; }); },
                 destroy: () => destroyed++,
             });
@@ -614,7 +613,7 @@ for (const version of versions) {
         let calls = 0;
         let replaced = false;
         const dialog = new shell.ResultDialog('Draft', () => { replaced = true; },
-            () => {}, () => {}, null, null, 'Original', false, {
+            () => {}, null, null, 'Original', false, {
                 run: async () => { calls++; return 'Refined'; }, destroy: () => {},
             });
         dialog._refineEntry.set_text('Shorter');
@@ -738,7 +737,7 @@ for (const version of versions) {
         let complete;
         let destroyed = false;
         let calls = 0;
-        const dialog = new shell.ResultDialog('Draft', () => {}, () => {}, () => {}, null, null, 'Source', false, {
+        const dialog = new shell.ResultDialog('Draft', () => {}, () => {}, null, null, 'Source', false, {
             discuss: async () => { calls++; throw new Error('Offline'); },
             destroy: () => { destroyed = true; },
         });
@@ -772,7 +771,7 @@ for (const version of versions) {
             const shell = createShell(version);
             shell.layoutManager.currentMonitor = {x: 0, y: 0, width, height};
             shell.values['test-scale'] = scale;
-            const dialog = new shell.ResultDialog('Short result', () => {}, () => {}, () => {}, null, null, 'Source', false,
+            const dialog = new shell.ResultDialog('Short result', () => {}, () => {}, null, null, 'Source', false,
                 {destroy: () => {}});
             const compactWidth = dialog._scroll.width;
             dialog._toggleExpanded({});
@@ -811,7 +810,7 @@ for (const version of versions) {
         const shell = createShell(version);
         shell.values['test-scale'] = 2;
         shell.layoutManager.currentMonitor = {x: 0, y: 0, width: 3840, height: 2160};
-        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, () => {}, null, null, 'Source', false,
+        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, null, null, 'Source', false,
             {destroy: () => {}});
         dialog._toggleRefinement(true);
         dialog._discussion.push({role: 'assistant', content: 'Reply'});
@@ -865,7 +864,12 @@ for (const version of versions) {
         keypress(shell.Clutter.KEY_Escape);
         assert.equal(dialog._dividerGrab, null);
         assert.equal(dialog._finished, false);
-        if (version < 51) {
+        if (version >= 51) {
+            begin();
+            dialog._dividerPan.emit('cancel');
+            assert.equal(dialog._dividerGrab, null);
+            assert.equal(shell.grabs.size, 0, 'Cancelling a gesture releases the stage grab');
+        } else {
             begin();
             const pollId = dialog._dividerPollId;
             const poll = shell.timers.get(pollId).callback;
@@ -907,7 +911,7 @@ for (const version of versions) {
 
     check('clipboard shortcuts target each text field and replace Unicode selections correctly', () => {
         const shell = createShell(version);
-        const dialog = new shell.ResultDialog('Before', () => {}, () => {}, () => {}, null, null, 'Source', false,
+        const dialog = new shell.ResultDialog('Before', () => {}, () => {}, null, null, 'Source', false,
             {destroy: () => {}});
         const ask = new shell.AskDialog(() => {}, () => {}, () => {});
         const control = shell.Clutter.ModifierType.CONTROL_MASK;
@@ -969,7 +973,7 @@ for (const version of versions) {
 
     check('read-only text copies the visible selection and never cuts or pastes', () => {
         const shell = createShell(version);
-        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, () => {}, null, null, 'Source', true,
+        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, null, null, 'Source', true,
             {destroy: () => {}});
         const error = new shell.ErrorDialog('Error details', () => {});
         dialog._addDiscussionMessage('assistant', '**Readable reply**');
@@ -1017,7 +1021,7 @@ for (const version of versions) {
     check('delayed pastes cannot edit a different, busy or destroyed field', () => {
         const shell = createShell(version);
         shell.values['test-delay-clipboard'] = true;
-        const dialog = new shell.ResultDialog('Draft', () => {}, () => {}, () => {}, null, null, 'Source', false,
+        const dialog = new shell.ResultDialog('Draft', () => {}, () => {}, null, null, 'Source', false,
             {destroy: () => {}});
         shell.clipboard.set(1, 'Paste');
         shell.sendTextKey(dialog._label, shell.Clutter.KEY_v, 4);
@@ -1064,7 +1068,7 @@ for (const version of versions) {
 
     check('each completed reply has a copy control with feedback and no leaked timers', () => {
         const shell = createShell(version);
-        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, () => {}, null, null, 'Source', false,
+        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, null, null, 'Source', false,
             {destroy: () => {}});
         const answer = '**Heading**\n\n```js\nconst name = "🌍";\n```';
         const row = dialog._addDiscussionMessage('assistant', answer);
@@ -1091,7 +1095,7 @@ for (const version of versions) {
 
     check('restarting discussion loading replaces the old timer and bubble', () => {
         const shell = createShell(version);
-        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, () => {}, null, null, 'Source', false,
+        const dialog = new shell.ResultDialog('Result', () => {}, () => {}, null, null, 'Source', false,
             {destroy: () => {}});
         dialog._showDiscussionLoading();
         const oldTimer = dialog._discussionLoadingId;

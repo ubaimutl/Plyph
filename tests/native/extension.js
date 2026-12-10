@@ -60,7 +60,7 @@ async function checkIme(backend, combo, iconsPath) {
     let popup;
     try {
         const questions = [];
-        popup = new CompactResultPopup('', null, () => {}, () => {}, null, () => { popup = null; },
+        popup = new CompactResultPopup('', null, () => {}, null, () => { popup = null; },
             null, false, {
                 ask: {hasSelection: false},
                 iconsPath,
@@ -425,7 +425,7 @@ export default class NativeTest extends Extension {
               assert(restoredImage===copiedImage,'Firefox Copy Image: capture restores exact PNG bytes');
               await replacement._replace('Corrected image-case text',false,'Replaced',win,null);
               assert(await readImage()===copiedImage,'Firefox Copy Image: Replace restores exact PNG bytes');
-              const dismissible=new CompactResultPopup('Dismiss over Firefox',null,()=>{},()=>{},null,()=>{this._dialog=null;});
+              const dismissible=new CompactResultPopup('Dismiss over Firefox',null,()=>{},null,()=>{this._dialog=null;});
               dismissible.dismissOutside=true;
               dismissible.selectionAnchor={x:rect.x+30,y:rect.y+80};
               this._dialog=dismissible;dismissible.open();await delay(180);
@@ -462,7 +462,7 @@ export default class NativeTest extends Extension {
             await combo(Clutter.KEY_Control_L,Clutter.KEY_v);
             assert(field.clutter_text.get_text()===expected,`${name}: remains read-only`);
         };
-        const d=new ResultDialog('Original result',()=>{},()=>{},()=>{},null,null,'Source',false,
+        const d=new ResultDialog('Original result',()=>{},()=>{},null,null,'Source',false,
             {iconsPath:this.path+'/icons',run:async()=>'Refined result',discuss:async()=>'**Formatted reply**',destroy(){}});
         this._dialog=d;d.open();await delay(250);
         await edit(d._label,'Result editor');
@@ -553,7 +553,7 @@ export default class NativeTest extends Extension {
         d._refineStatus.set_text('Failure details');d._statusScroll.visible=true;d._resizePreview();await delay(100);
         await copy(d._refineStatus,'Inline status','Failure details');
         d._statusScroll.visible=false;
-        const drag=async(label,legacy=false)=>{
+        const drag=async(label,{legacy=false,cancel=false}={})=>{
             await delay(120);
             const before=d._scroll.height;
             const [x,y]=d._divider.get_transformed_position();const [width,height]=d._divider.get_transformed_size();
@@ -569,6 +569,13 @@ export default class NativeTest extends Extension {
                 global.stage.disconnect(d._dividerDragId);d._dividerDragId=null;
             }
             for(let step=0;step<4;step++){pointer.notify_relative_motion(time(),0,20);await delay(40);}
+            if (cancel) {
+                assert(d._dividerGrab && global.stage.get_grab_actor() === d._divider,
+                    'The divider owns a stage grab before cancellation');
+                d._dividerPan.cancel();
+                assert(!d._dividerGrab && global.stage.get_grab_actor() !== d._divider,
+                    'Gesture cancellation releases the stage grab before the mouse button is released');
+            }
             pointer.notify_button(time(),1,Clutter.ButtonState.RELEASED);await delay(100);
             assert(d._scroll.height>before+30,`${label}: native mouse drag resizes result (${before} -> ${d._scroll.height}, divider ${x},${y},${width},${height})`);
             assert(!d._dividerGrab,`${label}: releases pointer grab`);
@@ -577,8 +584,13 @@ export default class NativeTest extends Extension {
         d._label.clutter_text.set_text('Short');d._splitRatio=null;d._resizePreview();await drag('Short result');
         d._label.clutter_text.set_text(('Long result with multiple lines.\n').repeat(60));d._splitRatio=null;d._resizePreview();await drag('Long result');
         d._toggleExpanded({});d._splitRatio=null;d._resizePreview();await drag('Enlarged result');
+        if (d._dividerPan) {
+            d._splitRatio = null;
+            d._resizePreview();
+            await drag('Cancelled divider drag', {cancel: true});
+        }
         if(d._dividerPan)d._divider.remove_action(d._dividerPan);
-        d._splitRatio=null;d._resizePreview();await drag('Legacy pointer tracking without stage events',true);
+        d._splitRatio=null;d._resizePreview();await drag('Legacy pointer tracking without stage events',{legacy:true});
         d._divider.grab_key_focus();const before=d._scroll.height;
         await combo(Clutter.KEY_Up);assert(d._scroll.height<before,'Divider keyboard resizing');
         await combo(Clutter.KEY_Home);assert(d._splitRatio===null,'Divider keyboard reset');
@@ -587,7 +599,7 @@ export default class NativeTest extends Extension {
         const findLabel=root=>{if(root instanceof St.Label&&root.clutter_text.get_text()==='Readable error')return root;for(const child of root.get_children()){const found=findLabel(child);if(found)return found;}return null;};
         const errorLabel=findLabel(error.contentLayout);
         await copy(errorLabel,'Error dialog','Readable error');error.close();this._dialog=null;await delay(120);
-        const plain=new ResultDialog('Selectable result',()=>{},()=>{},()=>{},null,null,'Original result');
+        const plain=new ResultDialog('Selectable result',()=>{},()=>{},null,null,'Original result');
         this._dialog=plain;plain.open();await delay(150);
         for(const [field,name] of [[plain._label,'Result editor'],[plain._diffLabel,'Comparison']]){
             field.show();field.ensure_style();await delay(50);
@@ -600,7 +612,7 @@ export default class NativeTest extends Extension {
 
         const sizes = [];
         for (const size of [0.75, 1, 2]) {
-            const preview = new CompactResultPopup('Sample text', null, () => {}, () => {}, null, null);
+            const preview = new CompactResultPopup('Sample text', null, () => {}, null, null);
             this._dialog = preview;
             preview.setPopupSize(size);
             preview.open();
@@ -624,7 +636,7 @@ export default class NativeTest extends Extension {
                 `Popup scale changes the native ${property} size`);
 
         let closedCompact=false;
-        const compact=new CompactResultPopup('Short result',()=>{},()=>{},()=>{},null,()=>{closedCompact=true;},
+        const compact=new CompactResultPopup('Short result',()=>{},()=>{},null,()=>{closedCompact=true;},
             'Original text',false,{modelLabel:'Groq · test-model',iconsPath:this.path+'/icons',run:async()=>'Refined popup result',destroy(){}});
         compact.setPopupSize(1.25);
         compact.dismissOutside=true;
@@ -711,7 +723,7 @@ export default class NativeTest extends Extension {
         pointer.notify_button(time(),1,Clutter.ButtonState.PRESSED);await delay(50);
         pointer.notify_button(time(),1,Clutter.ButtonState.RELEASED);await delay(100);
         assert(closedCompact,'Outside click closes compact preview when enabled');
-        const persistent=new CompactResultPopup('Keep open',()=>{},()=>{},()=>{},null,()=>{this._dialog=null;},
+        const persistent=new CompactResultPopup('Keep open',()=>{},()=>{},null,()=>{this._dialog=null;},
             'Original',false,{iconsPath:this.path+'/icons',destroy(){}});
         persistent.setPopupSize(1.25);
         persistent.sourceFrame={x:180,y:230,width:860,height:400};
@@ -797,7 +809,7 @@ export default class NativeTest extends Extension {
         await edit(ask._entry,'Ask input');
         ask._entry.set_text('  Explain this  ');ask._entry.clutter_text.grab_key_focus();await combo(Clutter.KEY_Return);
         assert(submitted==='Explain this'&&closed,'Valid Ask submits after empty attempt');this._dialog=null;
-        const captureDialog=new ResultDialog('Firefox selection 🌍',()=>{},()=>{},()=>{},null,null);
+        const captureDialog=new ResultDialog('Firefox selection 🌍',()=>{},()=>{},null,null);
         this._dialog=captureDialog;captureDialog.open();await delay(150);
         const capture=new SelectionCapture();
         const selection=global.display.get_selection();
@@ -936,7 +948,7 @@ export default class NativeTest extends Extension {
         const blurModes=Number.parseInt(Config.PACKAGE_VERSION,10)===51?[false,true]:[false];
         for(const blur of blurModes){
             for(const theme of ['light','dark']){
-                const sample=new CompactResultPopup('',null,()=>{},()=>{},null,()=>{},null,false,{
+                const sample=new CompactResultPopup('',null,()=>{},null,()=>{},null,false,{
                     ask:{hasSelection:true},iconsPath:this.path+'/icons',modelLabel:'Groq · test model',destroy(){},
                 });
                 this._dialog=sample;
