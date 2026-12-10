@@ -283,7 +283,7 @@ test('duplicate provider names keep separate credentials, models and action refe
     assert.equal(await c.getApiKey(s, 'custom:second'), 'second-key');
 });
 
-function requestHarness() {
+function requestHarness(response = {}) {
     const fixture = setup();
     const requests = [];
     const keyRequests = [];
@@ -292,13 +292,14 @@ function requestHarness() {
         Gio: {Cancellable: class { cancelled = false; cancel() { this.cancelled = true; } is_cancelled() { return this.cancelled; } }},
         GLib: {Error: class extends Error {}, PRIORITY_DEFAULT: 0, Bytes: class { constructor(value) { this.value = value; } }},
         getApiKey: async (_settings, id) => { keyRequests.push(id); return `key-${id}`; },
-        Soup: {Message: {new: (_method, url) => ({url, headers: {}, status_code: 200,
+        Soup: {Message: {new: (_method, url) => ({url, headers: {}, status_code: response.status ?? 200,
+            response_headers: {get_content_type: () => [response.contentType ?? 'application/json', null]},
             get request_headers() { return {append: (name, value) => { this.headers[name] = value; }}; },
             set_request_body_from_bytes(_type, bytes) { this.body = JSON.parse(bytes.value); }})},
         Session: class {
             abort() {}
             send_and_read_async(message, _priority, _cancellable, callback) { requests.push(message); callback(this, {}); }
-            send_and_read_finish() { return {get_data: () => new TextEncoder().encode(JSON.stringify({
+            send_and_read_finish() { return {get_data: () => new TextEncoder().encode(response.body ?? JSON.stringify({
                 choices: [{message: {content: 'Reply'}}], data: [{id: 'server-model'}],
             }))}; }
         }},
@@ -631,6 +632,55 @@ test('Groq browser search parameters survive saving and reach chat completions',
     assert.equal(requests[0].body.reasoning_effort, 'low');
     assert.deepEqual(requests[0].body.tools, parameters.tools);
     assert.equal(requests[0].body.tool_choice, parameters.tool_choice);
+    client.destroy();
+});
+
+test('compatible providers assemble streamed text and keep accepting plain JSON', async () => {
+    const response = {contentType: 'text/event-stream', body: [
+        ': keep-alive',
+        'data: {"choices":[{"index":1,"delta":{"content":"Other answer"}},{"index":0,"delta":{"role":"assistant"}}]}',
+        'data: {"choices":[\r\ndata: {"index":0,"delta":{"content":"<text>Hello "}}]}',
+        'data: {"choices":[{"index":0,"delta":{"content":"🌍</text>"},"finish_reason":"stop"}]}',
+        'data: {"choices":[],"usage":{"completion_tokens":10}}',
+        'data: [DONE]',
+    ].join('\r\n\r\n')};
+    const {context: c, settings: s, requests} = requestHarness(response);
+    c.migrateProviders(s, ['groq'], true);
+    const profile = c.resolveProvider(s, 'groq');
+    c.saveProvider(s, {...profile, advanced: {parameters: {stream: true, stream_options: {include_usage: true}}}});
+    const client = new c.AiClient(s);
+    assert.equal(await client.transform('Hello world', 'correct'), 'Hello 🌍');
+    assert.equal(requests[0].body.stream, true);
+    assert.deepEqual(requests[0].body.stream_options, {include_usage: true});
+
+    response.contentType = 'application/json';
+    delete response.body;
+    assert.equal(await client.transform('Hello world', 'correct'), 'Reply');
+    client.destroy();
+});
+
+test('compatible provider streams never return incomplete or failed edits', async () => {
+    const response = {contentType: 'text/event-stream'};
+    const {context: c, settings: s} = requestHarness(response);
+    c.migrateProviders(s, ['groq'], true);
+    c.saveProvider(s, {...c.resolveProvider(s, 'groq'), advanced: {parameters: {stream: true}}});
+    const client = new c.AiClient(s);
+    const partial = 'data: {"choices":[{"delta":{"content":"Partial edit"}}]}\n\n';
+    for (const [body, message] of [
+        [partial, /disconnected before completing/],
+        [partial + 'data: {"error":{"message":"Stream failed"}}\n\n', /Stream failed/],
+        [partial + 'data: {"choices":[{"finish_reason":"length"}]}\n\n', /output limit/],
+        [partial + 'data: {bad payload}\n\n', /Invalid response \(200\)/],
+    ]) {
+        response.body = body;
+        await assert.rejects(client.transform('Original text', 'correct'), message);
+    }
+    response.body = partial + 'data: [DONE]';
+    assert.equal(await client.transform('Original text', 'correct'), 'Partial edit');
+    response.status = 400;
+    response.contentType = 'application/json';
+    response.body = '{"error":{"message":"Model does not support streaming with these tools"}}';
+    await assert.rejects(client.transform('Original text', 'correct'), /does not support streaming with these tools/);
     client.destroy();
 });
 

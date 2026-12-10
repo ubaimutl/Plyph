@@ -83,6 +83,33 @@ function debugLog(settings, message) {
         console.debug(`[Plyph] ${message}`);
 }
 
+function streamedCompletion(text) {
+    const parts = [];
+    let finishReason = null;
+    let done = false;
+    for (const frame of text.replace(/\r\n?/g, '\n').split('\n\n')) {
+        const data = frame.split('\n').filter(line => line.startsWith('data:'))
+            .map(line => line.slice(5).replace(/^ /, '')).join('\n').trim();
+        if (!data)
+            continue;
+        if (data === '[DONE]') {
+            done = true;
+            break;
+        }
+        const event = JSON.parse(data);
+        if (event.error)
+            return event;
+        const choice = event.choices?.find((item, index) => (item.index ?? index) === 0);
+        const delta = choice?.delta?.content;
+        if (typeof delta === 'string')
+            parts.push(delta);
+        finishReason = choice?.finish_reason ?? finishReason;
+    }
+    if (!done && !finishReason)
+        return {error: {message: _('The provider disconnected before completing the response.')}};
+    return {choices: [{message: {content: parts.join('')}, finish_reason: finishReason}]};
+}
+
 function requestJson(session, url, headers, body, cancellable, settings = null) {
     return new Promise((resolve, reject) => {
         const message = Soup.Message.new('POST', url);
@@ -93,9 +120,11 @@ function requestJson(session, url, headers, body, cancellable, settings = null) 
             try {
                 const bytes = session.send_and_read_finish(result);
                 const text = new TextDecoder().decode(bytes.get_data());
+                const streaming = body.stream === true && message.status_code < 300 &&
+                    message.response_headers.get_content_type()[0]?.toLowerCase() === 'text/event-stream';
                 let data = {};
                 try {
-                    data = JSON.parse(text);
+                    data = streaming ? streamedCompletion(text) : JSON.parse(text);
                 } catch {
                     if (message.status_code < 400)
                         throw new Error(format(_('Invalid response (%s)'), message.status_code));
