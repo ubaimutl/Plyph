@@ -678,13 +678,6 @@ class extends Base {
                 ? {orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'plyph-discussion-messages'}
                 : {vertical: true, x_expand: true, style_class: 'plyph-discussion-messages'});
             this._discussionScroll.set_child(this._discussionMessages);
-            this._discussionAllocationId = this._discussionMessages.connect('notify::allocation', () => {
-                const adjustment = this._discussionScroll.vadjustment;
-                if (this._scrollDiscussionToEnd && adjustment) {
-                    adjustment.value = Math.max(adjustment.lower, adjustment.upper - adjustment.page_size);
-                    this._scrollDiscussionToEnd = false;
-                }
-            });
             this.contentLayout.add_child(this._discussionScroll);
             this._refineRow = new St.BoxLayout({visible: false, style_class: 'plyph-refine-row', x_expand: true});
             this._refineEntry = new St.Entry({hint_text: _('Refine this result…'),
@@ -923,6 +916,13 @@ class extends Base {
             ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true});
         content.add_child(entry);
         this._composerScroll.set_child(content);
+        this._composerScroll.connect('captured-event', (_actor, event) => {
+            const type = event.type();
+            if (type === Clutter.EventType.TOUCH_BEGIN ||
+                (type === Clutter.EventType.BUTTON_PRESS && event.get_button() === 1))
+                entry.grab_key_focus();
+            return Clutter.EVENT_PROPAGATE;
+        });
         text.connect('key-focus-in', () => this._composerScroll.add_style_pseudo_class('focus'));
         text.connect('key-focus-out', () => this._composerScroll.remove_style_pseudo_class('focus'));
         text.connect('text-changed', () => {
@@ -1137,10 +1137,26 @@ class extends Base {
         row._bubble = message;
         row._body = body;
         this._discussionMessages.add_child(row);
-        const adjustment = this._discussionScroll.vadjustment;
-        this._scrollDiscussionToEnd = role === 'user' || !adjustment ||
-            adjustment.upper - adjustment.page_size - adjustment.value < 32;
         return row;
+    }
+
+    _queueDiscussionScroll(reply = null) {
+        this._cancelDiscussionScroll();
+        this._discussionAfterUpdateId = global.stage.connect('after-update', () => {
+            if (!this._discussionScroll.mapped)
+                return;
+            this._cancelDiscussionScroll();
+            const adjustment = this._discussionScroll.vadjustment;
+            const end = Math.max(adjustment.lower, adjustment.upper - adjustment.page_size);
+            adjustment.value = reply ? Math.min(end, reply.get_allocation_box().y1) : end;
+        });
+    }
+
+    _cancelDiscussionScroll() {
+        if (this._discussionAfterUpdateId) {
+            global.stage.disconnect(this._discussionAfterUpdateId);
+            this._discussionAfterUpdateId = null;
+        }
     }
 
     _showDiscussionLoading() {
@@ -1168,7 +1184,8 @@ class extends Base {
         const refinement = this._refinement;
         if (!refinement || this._refining || this._finished)
             return;
-        const question = this._refineEntry.get_text().trim();
+        const instruction = this._refineEntry.get_text();
+        const question = instruction.trim();
         if (!question) {
             if (this._ask) {
                 this._refineStatus.text = _('Enter an instruction to continue.');
@@ -1186,32 +1203,40 @@ class extends Base {
         const includeSelection = this._includeSelection?.checked === true;
         this._statusScroll.visible = false;
         this._setRefining(true);
+        this._refineEntry.set_text('');
         this._addDiscussionMessage('user', question);
         this._showDiscussionLoading();
         this._discussionScroll.visible = true;
         this._resizePreview();
+        this._queueDiscussionScroll();
         try {
             const answer = await refinement.discuss([...this._discussion, turn], includeSelection);
             if (this._refinement !== refinement || this._finished)
                 return;
             if (typeof answer !== 'string' || !answer.trim())
                 throw new Error(_('No reply was returned. Try again.'));
+            const adjustment = this._discussionScroll.vadjustment;
+            const followReply = this._discussionAfterUpdateId ||
+                adjustment.upper - adjustment.page_size - adjustment.value < 32;
             this._clearDiscussionLoading();
             this._discussion.push(turn, {role: 'assistant', content: answer});
-            this._addDiscussionMessage('assistant', answer);
+            const reply = this._addDiscussionMessage('assistant', answer);
+            if (followReply)
+                this._queueDiscussionScroll(reply);
             if (this._ask) {
                 this._label.clutter_text.set_text(answer);
                 this._replaceButton.visible = includeSelection;
             }
-            this._refineEntry.set_text('');
             this._followUpDrafts.discuss = '';
         } catch (error) {
             if (this._refinement === refinement && !this._finished) {
+                this._cancelDiscussionScroll();
                 this._clearDiscussionLoading();
                 this._discussionMessages.get_children().at(-1)?.destroy();
                 this._discussionScroll.visible = this._discussion.length > 0;
                 this._refineStatus.text = error.message ?? String(error);
                 this._statusScroll.visible = true;
+                this._refineEntry.set_text(instruction);
             }
         } finally {
             if (this._refinement === refinement && !this._finished) {
@@ -1479,6 +1504,7 @@ class extends Base {
         this._divider = null;
         this._dividerPan = null;
         this._dividerKeys = null;
+        this._cancelDiscussionScroll();
         this._clearDiscussionLoading();
         this._refinement?.destroy();
         this._refinement = null;
@@ -1490,8 +1516,6 @@ class extends Base {
         this._includeSelection = null;
         if (this._discussToggleId)
             this._discussToggle.disconnect(this._discussToggleId);
-        if (this._discussionAllocationId)
-            this._discussionMessages.disconnect(this._discussionAllocationId);
         this._discussToggle?.destroy();
         this._discussionScroll?.destroy();
         this._discussToggle = null;

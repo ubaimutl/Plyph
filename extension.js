@@ -9,6 +9,7 @@ import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
+import {PopupAnimation} from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
@@ -86,7 +87,11 @@ export default class PlyphExtension extends Extension {
         this._indicator.add_child(this._icon);
 
         const ask = new PopupMenu.PopupMenuItem(_('Ask...'));
-        ask.connect('activate', () => this._run('ask'));
+        ask.connect('activate', async () => {
+            this._indicator.menu.close(SHELL_MAJOR >= 51 ? {animate: false} : PopupAnimation.NONE);
+            if (await this._delay(0))
+                this._run('ask', null, null, {fromPanel: true});
+        });
         this._indicator.menu.addMenuItem(ask);
 
         const correct = new PopupMenu.PopupMenuItem(_('Correct selected text'));
@@ -836,8 +841,13 @@ export default class PlyphExtension extends Extension {
             item.connect('activate', callback);
             palette.addMenuItem(item);
         };
-        for (const action of actions.slice(0, 4))
-            addAction(action.name, () => runAction(action));
+        for (const action of actions.slice(0, 4)) {
+            addAction(action.name, () => {
+                if (action.mode === 'ask')
+                    palette.close();
+                runAction(action);
+            });
+        }
 
         const customActions = actions.slice(4);
         if (customActions.length > 0)
@@ -880,7 +890,9 @@ export default class PlyphExtension extends Extension {
         if (this._busy || this._dictation?.active)
             return;
         const client = this._client;
-        let focusedWindow = global.display.focus_window ?? this._floatingSourceWindow;
+        let focusedWindow = global.display.focus_window;
+        if (!options.fromPanel)
+            focusedWindow ??= this._floatingSourceWindow;
         const recentSelection = this._recentSelection;
         const hasRecentAnchor = recentSelection && recentSelection.window === focusedWindow &&
             (fromFloatingToolbar || GLib.get_monotonic_time() - recentSelection.timestamp <= SELECTION_ANCHOR_MAX_AGE);
@@ -892,7 +904,7 @@ export default class PlyphExtension extends Extension {
 
         let isAskDialogPending = false;
         try {
-            if (!focusedWindow && global.stage.get_key_focus()) {
+            if (!focusedWindow && (options.fromPanel || global.stage.get_key_focus())) {
                 for (let attempt = 0; attempt < 20 && !focusedWindow; attempt++) {
                     if (!await this._delay(25) || this._client !== client)
                         return;

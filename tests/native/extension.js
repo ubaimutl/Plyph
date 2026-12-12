@@ -920,30 +920,112 @@ export default class NativeTest extends Extension {
                 'The composer grows to three lines and scrolls longer text');
             askPopup._refineEntry.set_text('Explain this');
             const first=askPopup._discuss();
-            assert(askPopup._discussionLoading&&requests[0].mode==='ask'&&
+            assert(askPopup._refineEntry.get_text()===''&&askPopup._discussionLoading&&requests[0].mode==='ask'&&
                 requests[0].input==='Context:\nSelected source\n\nInstruction:\nExplain this',
-                'Compact Ask shows loading in the conversation and sends checked context');
-            answer('First reply');await first;await delay(100);
+                'Compact Ask clears the composer, shows loading and sends checked context');
+            const firstReply = 'First reply\n\n' + 'A line in the reply.\n'.repeat(35);
+            answer(firstReply);await first;await delay(100);
             assert(action._previewDialog===askPopup&&askPopup._replaceButton.visible&&
                 askPopup._discussionMessages.get_children().length===2,
                 'Compact Ask shows the first answer in place and offers Replace for selected text');
+            const conversationScroll = askPopup._discussionScroll.vadjustment;
+            const firstReplyTop = askPopup._discussionMessages.get_children()[1].get_allocation_box().y1;
+            assert(conversationScroll.upper - conversationScroll.page_size > firstReplyTop &&
+                Math.abs(conversationScroll.value - firstReplyTop) < 1,
+                'Compact Ask shows the start of a reply that is taller than the viewport');
             await click(contextToggle);
             assert(!contextToggle.checked&&contextCheck.opacity===0,
                 'Turning off selection clears the checkmark');
-            askPopup._refineEntry.set_text('A standalone follow-up');
-            const second=askPopup._discuss();
+            global.stage.set_key_focus(null);
+            await click(askPopup._refineEntry);
+            const followUpFocus = global.stage.get_key_focus();
+            assert(followUpFocus && askPopup._refineEntry.contains(followUpFocus),
+                'Clicking the empty composer focuses it after focus has moved away');
+            await combo(Clutter.KEY_a);
+            assert(askPopup._refineEntry.get_text() === 'a', 'The composer accepts follow-up typing after a click');
+            await combo(Clutter.KEY_Return);
             const followUp=JSON.parse(requests[1].input);
-            assert(!Object.hasOwn(followUp,'selection')&&followUp.conversation[1].content==='First reply',
+            assert(!Object.hasOwn(followUp,'selection')&&followUp.conversation[1].content===firstReply&&
+                followUp.conversation.at(-1).content==='a',
                 'Unchecking selection omits source text and keeps the conversation history');
-            answer('Second reply');await second;
+            await delay(100);
+            assert(Math.abs(conversationScroll.value + conversationScroll.page_size - conversationScroll.upper) < 1,
+                'Sending a follow-up brings the new question and loading indicator into view');
+            answer('Second reply');await delay(100);
             assert(!askPopup._replaceButton.visible&&askPopup._discussionMessages.get_children().length===4,
                 'Standalone follow-up stays in the same conversation and cannot replace the selection');
+            assert(Math.abs(conversationScroll.value + conversationScroll.page_size - conversationScroll.upper) < 1,
+                'A short follow-up reply is fully visible when it arrives');
+            askPopup._refineEntry.set_text('One more question');
+            const third = askPopup._discuss();
+            await delay(100);
+            conversationScroll.value = 24;
+            answer('Third reply');await third;await delay(100);
+            assert(conversationScroll.value === 24, 'A reply preserves the scroll position while reading earlier messages');
             askPopup._finish();this._dialog=null;
             await action._run('ask');
             const standalone=action._previewDialog;this._dialog=standalone;
             assert(!standalone._includeSelection,'Direct compact Ask omits the selection toggle');
+            await combo(Clutter.KEY_b);
+            await combo(Clutter.KEY_Return);
+            assert(requests[3]?.input === 'b', 'Direct compact Ask accepts and submits typed input without selected text');
+            answer('Standalone reply');await delay(100);
             standalone._finish();this._dialog=null;
         }finally{AiClient.prototype.transform=transform;}
+
+        const panelPlyph = new PlyphExtension(this.metadata);
+        const previewStyle = settings.get_string('result-preview-style');
+        const stackWithSource = settings.get_boolean('compact-stack-with-source');
+        settings.set_string('result-preview-style', 'compact');
+        settings.set_boolean('compact-stack-with-source', true);
+        const appLauncher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
+        appLauncher.setenv('WAYLAND_DISPLAY', 'wayland-0', true);
+        appLauncher.setenv('GDK_BACKEND', 'wayland', true);
+        const app = appLauncher.spawnv(['gjs', '-c', `
+            imports.gi.versions.Gtk = '4.0';
+            const {Gtk} = imports.gi;
+            const app = new Gtk.Application({application_id: 'dev.ubai.Plyph.FocusTest'});
+            app.connect('activate', () => new Gtk.ApplicationWindow({application: app,
+                title: 'Plyph Ask focus test', default_width: 800, default_height: 600}).present());
+            app.run([]);
+        `]);
+        panelPlyph.enable();
+        try {
+            let window;
+            for (let attempt = 0; attempt < 30 && !window; attempt++) {
+                await delay(100);
+                window = global.get_window_actors().map(actor => actor.meta_window)
+                    .find(candidate => candidate.get_title() === 'Plyph Ask focus test');
+            }
+            assert(window, 'The source window opens for the top-panel Ask test');
+            window.activate(global.get_current_time());
+            await delay(150);
+            await click(panelPlyph._indicator);
+            await delay(180);
+            const menu = panelPlyph._indicator.menu;
+            assert(menu.isOpen, 'The Plyph top-panel menu opens');
+            const run = panelPlyph._run.bind(panelPlyph);
+            let menuMappedOnAsk;
+            panelPlyph._run = (...args) => {
+                menuMappedOnAsk = menu.actor.mapped;
+                return run(...args);
+            };
+            await click(menu._getMenuItems()[0].actor);
+            for (let attempt = 0; attempt < 15 && !panelPlyph._stackedPreviews.has(window); attempt++)
+                await delay(50);
+            const entry = panelPlyph._stackedPreviews.get(window)?._refineEntry;
+            const focus = global.stage.get_key_focus();
+            assert(menuMappedOnAsk === false && !menu.isOpen, 'Ask starts once the top-panel menu is hidden');
+            assert(entry && focus && entry.contains(focus),
+                'Ask from the top panel puts keyboard focus in the composer');
+            await combo(Clutter.KEY_a);
+            assert(entry.get_text() === 'a', 'Ask from the top panel accepts typing without another click');
+        } finally {
+            panelPlyph.disable();
+            app.force_exit();
+            settings.set_string('result-preview-style', previewStyle);
+            settings.set_boolean('compact-stack-with-source', stackWithSource);
+        }
 
         const blurModes=Number.parseInt(Config.PACKAGE_VERSION,10)===51?[false,true]:[false];
         for(const blur of blurModes){
