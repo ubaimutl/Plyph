@@ -154,6 +154,9 @@ function createShell(version) {
             if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this);
         }
     }
+    class ScrollView extends Actor {
+        vadjustment = {lower: 0, upper: 0, page_size: 0, value: 0};
+    }
     class Menu extends Signals {
         items = [];
         constructor() { super(); this.actor = new Actor(); }
@@ -273,7 +276,7 @@ function createShell(version) {
         St: {
             PolicyType: {NEVER: 2, AUTOMATIC: 1},
             ThemeContext: {get_for_stage: () => ({scale_factor: values['test-scale'] ?? 1})},
-            BoxLayout: Actor, Bin: Actor, Widget: Actor, Button: Actor, Icon: Actor, Label: Actor, Entry: Actor, ScrollView: Actor,
+            BoxLayout: Actor, Bin: Actor, Widget: Actor, Button: Actor, Icon: Actor, Label: Actor, Entry: Actor, ScrollView,
             Side: {TOP: 0, BOTTOM: 2}, ClipboardType: {PRIMARY: 0, CLIPBOARD: 1},
             Clipboard: {get_default: () => ({
                 set_text: (type, text) => clipboard.set(type, text),
@@ -288,6 +291,7 @@ function createShell(version) {
         Shell: {ActionMode: {NORMAL: 1}},
         Pango: {WrapMode: {WORD_CHAR: 0}, EllipsizeMode: {NONE: 0}},
         ModalDialog: {ModalDialog: Dialog}, PanelMenu: {Button: PanelButton},
+        PopupAnimation: {NONE: 0},
         PopupMenu: {
             PopupMenu: Menu, PopupMenuSection: Menu, PopupMenuItem: MenuItem,
             PopupSeparatorMenuItem: MenuItem, PopupMenuManager: class { addMenu() {} },

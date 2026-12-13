@@ -310,6 +310,33 @@ for (const version of versions) {
         });
     }
 
+    check('Ask releases the panel or action menu before opening its composer', async () => {
+        const shell = createShell(version);
+        const e = shell.extension;
+        e.enable();
+        const menu = e._indicator.menu;
+        const calls = [];
+        e._run = mode => {
+            assert.equal(menu.isOpen, false);
+            assert.equal(e._actionPalette, null);
+            calls.push(mode);
+        };
+        menu.open();
+        const activation = menu.items[0].emit('activate');
+        assert.deepEqual(calls, []);
+        const [id, timer] = [...shell.timers].find(([, timer]) => timer.delay === 0);
+        shell.timers.delete(id);
+        timer.callback();
+        await activation;
+
+        shell.values['action-palette-position'] = 'near-pointer';
+        e._openActions();
+        e._actionPalette.items[0].emit('activate');
+        assert.deepEqual(calls, ['ask', 'ask']);
+        e.disable();
+        shell.assertClean();
+    });
+
     check('preview builds, wraps, expands, copies selection and replaces edited text once', () => {
         const shell = createShell(version);
         const calls = [];
@@ -742,14 +769,15 @@ for (const version of versions) {
             destroy: () => { destroyed = true; },
         });
         dialog._toggleRefinement(true);
-        dialog._refineEntry.set_text('Explain');
+        dialog._refineEntry.set_text('  Explain  ');
         await dialog._refine();
-        assert.equal(dialog._refineEntry.get_text(), 'Explain');
+        assert.equal(dialog._refineEntry.get_text(), '  Explain  ');
         assert.equal(dialog._refineStatus.text, 'Offline');
         assert.equal(dialog._discussion.length, 0);
         assert.equal(dialog._discussionMessages.get_children().length, 0);
         dialog._refinement.discuss = () => { calls++; return new Promise(resolve => { complete = resolve; }); };
         const pending = dialog._refine();
+        assert.equal(dialog._refineEntry.get_text(), '');
         await dialog._refine();
         assert.equal(calls, 2);
         assert.equal(dialog._discussToggle.reactive, false);
