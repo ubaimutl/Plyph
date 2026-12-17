@@ -891,8 +891,12 @@ export default class PlyphExtension extends Extension {
             return;
         const client = this._client;
         let focusedWindow = global.display.focus_window;
-        if (!options.fromPanel)
+        if (options.fromPanel && !focusedWindow && !Main.overview.visible) {
+            global.display.focus_default_window(global.get_current_time());
+            focusedWindow = global.display.focus_window;
+        } else if (!options.fromPanel) {
             focusedWindow ??= this._floatingSourceWindow;
+        }
         const recentSelection = this._recentSelection;
         const hasRecentAnchor = recentSelection && recentSelection.window === focusedWindow &&
             (fromFloatingToolbar || GLib.get_monotonic_time() - recentSelection.timestamp <= SELECTION_ANCHOR_MAX_AGE);
@@ -1096,7 +1100,10 @@ export default class PlyphExtension extends Extension {
                 this._dictation.showCompletion(session, _('Copied'));
             },
             null,
-            null,
+            () => {
+                if (this._previewDialog === dialog)
+                    this._previewDialog = null;
+            },
             session.selection?.text ?? null, edit, null, {
                 title: edit ? _('Spoken edit') : _('Dictation'),
                 insert: edit ? _('Replace') : originalTarget ? _('Insert') : _('Insert here'),
@@ -1109,10 +1116,6 @@ export default class PlyphExtension extends Extension {
         this._configureCompactPreview(dialog, {monitor: session.anchor?.monitor ?? session.monitor.index});
         dialog.dismissOutside = false;
         this._dictation.presentDraft(dialog, session);
-        dialog.connect('destroy', () => {
-            if (this._previewDialog === dialog)
-                this._previewDialog = null;
-        });
         this._hideFloatingButton();
         this._previewDialog = dialog;
         dialog.opacity = 0;
@@ -1163,7 +1166,8 @@ export default class PlyphExtension extends Extension {
         const compact = this._settings.get_string('result-preview-style') === 'compact';
         const sourceActor = compact && this._settings.get_boolean('compact-stack-with-source')
             ? focusedWindow?.get_compositor_private() : null;
-        if (sourceActor?.get_parent())
+        const stackWithSource = Boolean(sourceActor?.get_parent());
+        if (stackWithSource)
             this._stackedPreviews.get(focusedWindow)?.destroy();
         const refinementClient = new AiClient(this._settings);
         const provider = options.provider || this._settings.get_string('provider');
@@ -1216,18 +1220,16 @@ export default class PlyphExtension extends Extension {
             },
             null,
             () => {
+                if (stackWithSource && this._stackedPreviews.get(focusedWindow) === dialog)
+                    this._stackedPreviews.delete(focusedWindow);
                 if (this._previewDialog === dialog)
                     this._previewDialog = null;
             }, original, this._settings.get_boolean('preview-show-changes'), refinement);
         if (compact)
             this._configureCompactPreview(dialog, placement);
-        if (sourceActor?.get_parent()) {
+        if (stackWithSource) {
             dialog.attachToSource(focusedWindow, sourceActor);
             this._stackedPreviews.set(focusedWindow, dialog);
-            dialog.connect('destroy', () => {
-                if (this._stackedPreviews.get(focusedWindow) === dialog)
-                    this._stackedPreviews.delete(focusedWindow);
-            });
         } else {
             this._previewDialog = dialog;
         }

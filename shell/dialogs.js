@@ -1487,6 +1487,8 @@ class extends Base {
     }
 
     destroy() {
+        const onClose = this._onClose;
+        this._onClose = null;
         this._endDividerDrag();
         for (const id of this._dividerPanIds ?? [])
             this._dividerPan.disconnect(id);
@@ -1576,7 +1578,7 @@ class extends Base {
         this._onReplace = null;
         this._resultClipboard = null;
         this._diffClipboard = null;
-        this._onClose = null;
+        onClose?.();
         super.destroy();
     }
 

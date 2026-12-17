@@ -9,7 +9,11 @@ import * as Config from 'resource:///org/gnome/Shell/Extensions/js/misc/config.j
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {ACTION_ICONS, isBundledIcon, readActions, writeActions} from './actions.js';
 import {abortModelRequests, fetchModels} from './models.js';
-import {listProviders, providerLabels, readProviders, migrateProviders, validateProvider, validateHeaders, REASONING_EFFORTS, resolveProvider, providerModel, defaultDictationModel, setProviderModel, providerReferences, PROVIDER_PRESETS} from './providers.js';
+import {
+    listProviders, providerLabels, readProviders, migrateProviders, validateProvider, validateHeaders,
+    REASONING_EFFORTS, resolveProvider, providerModel, defaultDictationModel, setProviderModel,
+    providerReferences, PROVIDER_PRESETS,
+} from './providers.js';
 import {migrateProviderSettings, deleteProvider, getApiKey, setApiKey, getProviderHeaders, saveProviderConnection} from './secrets.js';
 import {ChatGPTClient} from './chatgpt.js';
 
