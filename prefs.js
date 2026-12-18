@@ -8,6 +8,7 @@ import Gtk from 'gi://Gtk';
 import * as Config from 'resource:///org/gnome/Shell/Extensions/js/misc/config.js';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {ACTION_ICONS, isBundledIcon, readActions, writeActions} from './actions.js';
+import {bundledIcon, registerIcons} from './icons.js';
 import {abortModelRequests, fetchModels} from './models.js';
 import {
     listProviders, providerLabels, readProviders, migrateProviders, validateProvider, validateHeaders,
@@ -605,6 +606,7 @@ export default class PlyphPreferences extends ExtensionPreferences {
         entry(variables, settings, 'variable-style', _('Style'));
         promptsPage.add(variables);
 
+        const iconResource = registerIcons(this.path);
         window.connect('close-request', () => {
             settings.disconnect(providersChanged);
             this._providerSelectors = [];
@@ -621,6 +623,7 @@ export default class PlyphPreferences extends ExtensionPreferences {
             this._modelRow = null;
             this._actionsGroup = null;
             this._actionRows = null;
+            Gio.resources_unregister(iconResource);
             return false;
         });
         window.add(actionsPage);
@@ -1604,10 +1607,9 @@ export default class PlyphPreferences extends ExtensionPreferences {
             _('Bulleted list'), _('Numbered list'), _('Subtitles'), _('Send document'), _('Save'),
             _('Refresh'), _('Pin'), _('Jump'),
         ];
-        const iconDir = `${this.path}/icons`;
         const applyIcon = (widget, icon) => {
             if (isBundledIcon(icon)) {
-                widget.child = new Gtk.Image({gicon: Gio.icon_new_for_string(`${iconDir}/${icon}.svg`)});
+                widget.child = new Gtk.Image({gicon: bundledIcon(icon)});
             } else {
                 widget.child = null;
                 widget.icon_name = icon;

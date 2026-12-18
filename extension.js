@@ -18,6 +18,7 @@ import {listProviders, providerModel, resolveProvider} from './providers.js';
 import {migrateProviderSettings} from './secrets.js';
 import {AiClient} from './ai.js';
 import {readActions} from './actions.js';
+import {bundledIcon, registerIcons} from './icons.js';
 import {ErrorDialog, ResultDialog, CompactResultPopup, AskDialog} from './shell/dialogs.js';
 import {ActionPalette} from './shell/actionPalette.js';
 import {FloatingToolbar} from './shell/floatingToolbar.js';
@@ -42,6 +43,7 @@ function askInput(instruction, selection) {
 
 export default class PlyphExtension extends Extension {
     enable() {
+        this._iconResource = registerIcons(this.path);
         this._busy = false;
         this._iconResetId = null;
         this._feedbackId = null;
@@ -77,8 +79,7 @@ export default class PlyphExtension extends Extension {
             .get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
-        this._defaultIcon = Gio.icon_new_for_string(
-            this.path + '/icons/plyph-symbolic.svg');
+        this._defaultIcon = bundledIcon('plyph-symbolic');
         this._indicator = new PanelMenu.Button(0, this.metadata.name, false);
         this._icon = new St.Icon({
             gicon: this._defaultIcon,
@@ -216,6 +217,8 @@ export default class PlyphExtension extends Extension {
         this._keyboard = null;
         this._clipboard = null;
         this._settings = null;
+        Gio.resources_unregister(this._iconResource);
+        this._iconResource = null;
     }
 
     _runAction(action) {
@@ -263,7 +266,6 @@ export default class PlyphExtension extends Extension {
             () => this._openActions(true),
             expanded => this._handleFloatingExpandedChanged(expanded),
             this._settings,
-            `${this.path}/icons`,
             button => {
                 this._dictation?.startSelection(button, this._floatingSourceWindow);
                 this._hideFloatingButton(true);
@@ -817,8 +819,7 @@ export default class PlyphExtension extends Extension {
                     if (this._actionPalette === palette)
                         this._actionPalette = null;
                     resumeFloatingDismiss();
-                },
-                `${this.path}/icons`);
+                });
             this._actionPalette = palette;
             palette.open();
             return;
@@ -1109,7 +1110,6 @@ export default class PlyphExtension extends Extension {
                 insert: edit ? _('Replace') : originalTarget ? _('Insert') : _('Insert here'),
                 note,
                 actions,
-                iconsPath: `${this.path}/icons`,
                 runAction: (action, draft) => actionClient.transform(draft, action.mode, action.prompt ?? null, action),
                 destroy: () => actionClient.destroy(),
             });
@@ -1174,7 +1174,6 @@ export default class PlyphExtension extends Extension {
         const refinementOptions = {...options, provider,
             model: options.model || providerModel(this._settings, provider), inputMode: 'prompt'};
         const refinement = {
-            iconsPath: `${this.path}/icons`,
             run: (result, instruction) => refinementClient.transform(
                 JSON.stringify({original: context, currentResult: result, instruction}), 'custom',
                 'Refine currentResult according to instruction. Use original as reference when needed. ' +

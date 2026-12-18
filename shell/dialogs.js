@@ -1,6 +1,6 @@
 import {_, format} from '../i18n.js';
+import {bundledIcon} from '../icons.js';
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
@@ -82,8 +82,8 @@ class PopupSurface extends St.BoxLayout {
     }
 
     _setCompactIcon(icon, asset, fallback) {
-        if (this._refinement?.iconsPath)
-            icon.gicon = Gio.icon_new_for_string(`${this._refinement.iconsPath}/plyph-${asset}-symbolic.svg`);
+        if (this._refinement)
+            icon.gicon = bundledIcon(`plyph-${asset}-symbolic`);
         else
             icon.icon_name = fallback;
     }
@@ -478,7 +478,7 @@ class extends Base {
         header.add_child(title);
         if (refinement || presentation.actions?.length) {
             const icon = name => new St.Icon({
-                gicon: Gio.icon_new_for_string(`${(refinement ?? presentation).iconsPath}/plyph-${name}-symbolic.svg`),
+                gicon: bundledIcon(`plyph-${name}-symbolic`),
                 icon_size: this._compact ? -1 : 16,
             });
             this._resultCount = new St.Label({visible: false, y_align: Clutter.ActorAlign.CENTER,
@@ -688,7 +688,7 @@ class extends Base {
                 newlineKey: this._compact ? 'shift-enter' : null, canEdit: () => !this._refining});
             this._refineActivateId = this._refineEntry.clutter_text.connect('activate', () => this._refine());
             this._refineButton = new St.Button({style_class: 'icon-button plyph-refine-submit',
-                child: new St.Icon({gicon: Gio.icon_new_for_string(`${refinement.iconsPath}/plyph-submit-symbolic.svg`),
+                child: new St.Icon({gicon: bundledIcon('plyph-submit-symbolic'),
                     icon_size: this._compact ? -1 : 16}),
                 y_align: Clutter.ActorAlign.CENTER, x_expand: false, y_expand: false,
                 accessible_name: _('Submit refinement'), reactive: true, can_focus: true, track_hover: true});
@@ -743,7 +743,7 @@ class extends Base {
                 accessible_name: _('Refine result'), reactive: true, can_focus: true, track_hover: true});
             const toggleContent = new St.BoxLayout({style_class: 'plyph-refine-toggle'});
             toggleContent.add_child(new St.Icon({
-                gicon: Gio.icon_new_for_string(`${refinement.iconsPath}/plyph-refine-symbolic.svg`), icon_size: 16}));
+                gicon: bundledIcon('plyph-refine-symbolic'), icon_size: 16}));
             this._refineToggleLabel = new St.Label({text: _('Refine'), y_align: Clutter.ActorAlign.CENTER});
             toggleContent.add_child(this._refineToggleLabel);
             this._refineToggleLabel.visible = !this._compact;

@@ -18,7 +18,7 @@ test('native Shell clipboard, text selection, divider dragging and Ask validatio
             mkdirSync(join(temporary, directory), {mode: 0o700});
         for (const file of readdirSync(root).filter(name => name.endsWith('.js') && name !== 'extension.js'))
             cpSync(join(root, file), join(extension, file));
-        cpSync(join(root, 'icons'), join(extension, 'icons'), {recursive: true});
+        execFileSync('glib-compile-resources', [`--target=${join(extension, 'plyph.gresource')}`, 'icons.gresource.xml'], {cwd: root});
         cpSync(join(root, 'shell'), join(extension, 'shell'), {recursive: true});
         cpSync(join(root, 'schemas'), join(extension, 'schemas'), {recursive: true});
         execFileSync('glib-compile-schemas', ['--strict', join(extension, 'schemas')]);
