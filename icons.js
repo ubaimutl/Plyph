@@ -7,5 +7,5 @@ export function registerIcons(directory) {
 }
 
 export function bundledIcon(name) {
-    return Gio.icon_new_for_string(`resource:///dev/ubai/plyph/icons/${name}.svg`);
+    return Gio.icon_new_for_string(`resource:///org/gnome/Shell/Extensions/Plyph/icons/${name}.svg`);
 }

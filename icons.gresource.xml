@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/dev/ubai/plyph">
+  <gresource prefix="/org/gnome/Shell/Extensions/Plyph">
     <file>icons/plyph-ask-symbolic.svg</file>
     <file>icons/plyph-book-symbolic.svg</file>
     <file>icons/plyph-briefcase-symbolic.svg</file>

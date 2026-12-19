@@ -60,9 +60,10 @@ test('upload bundle contains current sources, imports, icons and compilable sett
         const resource = join(unpacked, 'plyph.gresource');
         const icons = readdirSync(join(root, 'icons')).filter(file => file.endsWith('.svg')).sort();
         const paths = execFileSync('gresource', ['list', resource], {encoding: 'utf8'}).trim().split('\n');
-        assert.deepEqual(paths.sort(), icons.map(icon => `/dev/ubai/plyph/icons/${icon}`));
+        const iconPath = '/org/gnome/Shell/Extensions/Plyph/icons';
+        assert.deepEqual(paths.sort(), icons.map(icon => `${iconPath}/${icon}`));
         for (const icon of icons) {
-            const data = execFileSync('gresource', ['extract', resource, `/dev/ubai/plyph/icons/${icon}`]);
+            const data = execFileSync('gresource', ['extract', resource, `${iconPath}/${icon}`]);
             assert.deepEqual(data, readFileSync(join(root, 'icons', icon)), icon);
         }
         const schemaDirectory = join(unpacked, 'schemas');

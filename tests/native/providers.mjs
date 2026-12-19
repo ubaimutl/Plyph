@@ -208,7 +208,7 @@ async function run() {
     const picker = actionWidgets.find(w => w instanceof Gtk.MenuButton && w.tooltip_text === 'Choose an action icon');
     assert(Boolean(picker), 'custom action uses a visual icon picker');
     const iconFile = picker.child.gicon.get_file();
-    assert(iconFile.get_uri() === 'resource:///dev/ubai/plyph/icons/plyph-custom-symbolic.svg' &&
+    assert(iconFile.get_uri() === 'resource:///org/gnome/Shell/Extensions/Plyph/icons/plyph-custom-symbolic.svg' &&
         iconFile.query_exists(null), 'the icon picker loads its default icon from the registered resource');
     const theme = Gtk.IconTheme.get_for_display(window.get_display());
     const paintable = theme.lookup_by_gicon(picker.child.gicon, 16, 1, Gtk.TextDirection.NONE, Gtk.IconLookupFlags.FORCE_SYMBOLIC);
