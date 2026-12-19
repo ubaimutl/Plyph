@@ -18,6 +18,7 @@ function createShell(version) {
     const clipboard = new Map();
     const clipboardReads = [];
     const clients = [];
+    const resources = new Set();
     let nextTimer = 1;
     class IOError extends Error {
         constructor(_domain, code, message) { super(message); this.code = code; }
@@ -272,7 +273,13 @@ function createShell(version) {
             Source: {remove: id => assert.ok(timers.delete(id), `Unknown timer ${id}`)},
         },
         migrateProviderSettings: async () => {},
-        Gio: {Cancellable: class { cancel() {} }, IOErrorEnum: {CANCELLED: 1}, icon_new_for_string: path => path},
+        Gio: {
+            Cancellable: class { cancel() {} }, IOErrorEnum: {CANCELLED: 1},
+            icon_new_for_string: path => path,
+            Resource: {load: path => ({path})},
+            resources_register: resource => resources.add(resource),
+            resources_unregister: resource => assert.ok(resources.delete(resource)),
+        },
         St: {
             PolicyType: {NEVER: 2, AUTOMATIC: 1},
             ThemeContext: {get_for_stage: () => ({scale_factor: values['test-scale'] ?? 1})},
@@ -340,6 +347,7 @@ function createShell(version) {
             assert.equal(bindings.size, 0, 'Shortcuts leaked');
             assert.equal(timers.size, 0, 'Timers leaked');
             assert.equal(grabs.size, 0, 'Pointer grabs leaked');
+            assert.equal(resources.size, 0, 'Icon resources leaked');
             assert.equal(uiGroup.children.length, 0, 'Shell actors leaked');
             assert.equal(panel.children.length, 0, 'Panel indicator leaked');
             for (const signal of signals) assert.equal(signal.handlers.size, 0, 'Signal handlers leaked');

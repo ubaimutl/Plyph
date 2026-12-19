@@ -184,22 +184,7 @@ Shexli 0.2.1 has known limitations around clipboard-access review and GNOME 51 v
 ```bash
 git clone https://github.com/ubaimutl/Plyph.git
 cd Plyph
-gnome-extensions pack --force --podir=po \
-  --extra-source=actions.js \
-  --extra-source=ai.js \
-  --extra-source=models.js \
-  --extra-source=providers.js \
-  --extra-source=secrets.js \
-  --extra-source=chatgpt.js \
-  --extra-source=chatgptProtocol.js \
-  --extra-source=diff.js \
-  --extra-source=markdown.js \
-  --extra-source=i18n.js \
-  --extra-source=shell \
-  --extra-source=stylesheet.css \
-  --extra-source=icons \
-  --extra-source=LICENSE \
-  --schema=schemas/org.gnome.shell.extensions.ai-autocorrect.gschema.xml
+./package.sh
 gnome-extensions install --force plyph@ubai.dev.shell-extension.zip
 ```
 

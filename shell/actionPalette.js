@@ -1,7 +1,7 @@
 import {_} from '../i18n.js';
 import {isBundledIcon} from '../actions.js';
+import {bundledIcon} from '../icons.js';
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
@@ -12,7 +12,7 @@ const SHELL_MAJOR = Number.parseInt(Config.PACKAGE_VERSION, 10);
 
 export const ActionPalette = GObject.registerClass(
 class ActionPalette extends ModalDialog.ModalDialog {
-    _init(actions, onActivate, onClose, iconDirectory = null) {
+    _init(actions, onActivate, onClose) {
         super._init({destroyOnClose: true, styleClass: 'plyph-palette'});
         this._actions = actions;
         this._buttons = [];
@@ -56,8 +56,8 @@ class ActionPalette extends ModalDialog.ModalDialog {
                 }));
             }
             const row = new St.BoxLayout({style_class: 'plyph-palette-row'});
-            const iconProps = iconDirectory && isBundledIcon(action.icon)
-                ? {gicon: Gio.icon_new_for_string(`${iconDirectory}/${action.icon}.svg`)}
+            const iconProps = isBundledIcon(action.icon)
+                ? {gicon: bundledIcon(action.icon)}
                 : {icon_name: action.icon};
             row.add_child(new St.Icon({
                 ...iconProps,

@@ -15,6 +15,7 @@ test('native preferences migrate memory settings and add, rename and delete prov
             mkdirSync(join(temporary, directory), {mode: 0o700});
         for (const file of readdirSync(root).filter(name => name.endsWith('.js')))
             cpSync(join(root, file), join(temporary, 'source', file));
+        execFileSync('glib-compile-resources', [`--target=${join(temporary, 'source', 'plyph.gresource')}`, 'icons.gresource.xml'], {cwd: root});
         writeFileSync(join(temporary, 'source/secrets.js'), `
 import GLib from 'gi://GLib';
 import {migrateProviders, removeProvider, saveProvider} from './providers.js';

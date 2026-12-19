@@ -13,8 +13,9 @@ function loadI18n(context, root) {
 
 function loadShellModules(context, root) {
     loadI18n(context, root);
-    for (const name of ['clipboard', 'dialogs', 'actionPalette', 'floatingToolbar', 'selectionCapture', 'dictationNotch', 'dictation']) {
-        const file = resolve(root, 'shell', `${name}.js`);
+    const shellModules = ['clipboard', 'dialogs', 'actionPalette', 'floatingToolbar', 'selectionCapture', 'dictationNotch', 'dictation'];
+    for (const name of ['icons.js', ...shellModules.map(module => `shell/${module}.js`)]) {
+        const file = resolve(root, name);
         const source = readFileSync(file, 'utf8');
         const exports = [...source.matchAll(/^export (?:const|function|class) (\w+)/gm)].map(match => match[1]);
         const body = source.replace(/^import .*;\n/gm, '').replace(/^export /gm, '');

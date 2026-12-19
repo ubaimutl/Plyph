@@ -207,6 +207,12 @@ async function run() {
     const actionWidgets = widgets(actionsWindow);
     const picker = actionWidgets.find(w => w instanceof Gtk.MenuButton && w.tooltip_text === 'Choose an action icon');
     assert(Boolean(picker), 'custom action uses a visual icon picker');
+    const iconFile = picker.child.gicon.get_file();
+    assert(iconFile.get_uri() === 'resource:///org/gnome/Shell/Extensions/Plyph/icons/plyph-custom-symbolic.svg' &&
+        iconFile.query_exists(null), 'the icon picker loads its default icon from the registered resource');
+    const theme = Gtk.IconTheme.get_for_display(window.get_display());
+    const paintable = theme.lookup_by_gicon(picker.child.gicon, 16, 1, Gtk.TextDirection.NONE, Gtk.IconLookupFlags.FORCE_SYMBOLIC);
+    assert(paintable.get_file().equal(iconFile), 'GTK resolves the bundled symbolic icon through the icon theme');
     picker.popup();
     await wait(100);
     const icon = widgets(picker.popover).find(w => w instanceof Gtk.Button && w.icon_name === 'view-pin-symbolic');
@@ -220,6 +226,7 @@ async function run() {
         'custom action saves the selected icon');
     window.close();
     await wait(60);
+    assert(!iconFile.query_exists(null), 'closing preferences unregisters the icon resource');
     print('ALL PROVIDER UI CHECKS PASSED');
 }
 app.connect('activate', () => { runPromise = run(); });

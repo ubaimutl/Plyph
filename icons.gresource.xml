@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/org/gnome/Shell/Extensions/Plyph">
+    <file>icons/plyph-ask-symbolic.svg</file>
+    <file>icons/plyph-book-symbolic.svg</file>
+    <file>icons/plyph-briefcase-symbolic.svg</file>
+    <file>icons/plyph-bug-symbolic.svg</file>
+    <file>icons/plyph-bullets-symbolic.svg</file>
+    <file>icons/plyph-chat-symbolic.svg</file>
+    <file>icons/plyph-check-symbolic.svg</file>
+    <file>icons/plyph-checklist-symbolic.svg</file>
+    <file>icons/plyph-close-symbolic.svg</file>
+    <file>icons/plyph-code-symbolic.svg</file>
+    <file>icons/plyph-compare-symbolic.svg</file>
+    <file>icons/plyph-contract-symbolic.svg</file>
+    <file>icons/plyph-copy-symbolic.svg</file>
+    <file>icons/plyph-correct-symbolic.svg</file>
+    <file>icons/plyph-custom-symbolic.svg</file>
+    <file>icons/plyph-discuss-symbolic.svg</file>
+    <file>icons/plyph-expand-symbolic.svg</file>
+    <file>icons/plyph-globe-symbolic.svg</file>
+    <file>icons/plyph-idea-symbolic.svg</file>
+    <file>icons/plyph-mail-symbolic.svg</file>
+    <file>icons/plyph-mic-symbolic.svg</file>
+    <file>icons/plyph-more-symbolic.svg</file>
+    <file>icons/plyph-next-symbolic.svg</file>
+    <file>icons/plyph-previous-symbolic.svg</file>
+    <file>icons/plyph-prompt-symbolic.svg</file>
+    <file>icons/plyph-refine-symbolic.svg</file>
+    <file>icons/plyph-rewrite-symbolic.svg</file>
+    <file>icons/plyph-scissors-symbolic.svg</file>
+    <file>icons/plyph-search-symbolic.svg</file>
+    <file>icons/plyph-send-symbolic.svg</file>
+    <file>icons/plyph-sliders-symbolic.svg</file>
+    <file>icons/plyph-smiley-symbolic.svg</file>
+    <file>icons/plyph-star-symbolic.svg</file>
+    <file>icons/plyph-submit-symbolic.svg</file>
+    <file>icons/plyph-summary-symbolic.svg</file>
+    <file>icons/plyph-symbolic.svg</file>
+    <file>icons/plyph-terminal-symbolic.svg</file>
+  </gresource>
+</gresources>
