@@ -18,6 +18,7 @@ import {listProviders, providerModel, resolveProvider} from './providers.js';
 import {migrateProviderSettings} from './secrets.js';
 import {AiClient} from './ai.js';
 import {readActions} from './actions.js';
+import {bundledIcon, registerIcons} from './icons.js';
 import {ErrorDialog, ResultDialog, CompactResultPopup, AskDialog} from './shell/dialogs.js';
 import {ActionPalette} from './shell/actionPalette.js';
 import {FloatingToolbar} from './shell/floatingToolbar.js';
@@ -42,6 +43,7 @@ function askInput(instruction, selection) {
 
 export default class PlyphExtension extends Extension {
     enable() {
+        this._iconResource = registerIcons(this.path);
         this._busy = false;
         this._iconResetId = null;
         this._feedbackId = null;
@@ -77,8 +79,7 @@ export default class PlyphExtension extends Extension {
             .get_default_seat()
             .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
-        this._defaultIcon = Gio.icon_new_for_string(
-            this.path + '/icons/plyph-symbolic.svg');
+        this._defaultIcon = bundledIcon('plyph-symbolic');
         this._indicator = new PanelMenu.Button(0, this.metadata.name, false);
         this._icon = new St.Icon({
             gicon: this._defaultIcon,
@@ -216,6 +217,8 @@ export default class PlyphExtension extends Extension {
         this._keyboard = null;
         this._clipboard = null;
         this._settings = null;
+        Gio.resources_unregister(this._iconResource);
+        this._iconResource = null;
     }
 
     _runAction(action) {
@@ -263,7 +266,6 @@ export default class PlyphExtension extends Extension {
             () => this._openActions(true),
             expanded => this._handleFloatingExpandedChanged(expanded),
             this._settings,
-            `${this.path}/icons`,
             button => {
                 this._dictation?.startSelection(button, this._floatingSourceWindow);
                 this._hideFloatingButton(true);
@@ -817,8 +819,7 @@ export default class PlyphExtension extends Extension {
                     if (this._actionPalette === palette)
                         this._actionPalette = null;
                     resumeFloatingDismiss();
-                },
-                `${this.path}/icons`);
+                });
             this._actionPalette = palette;
             palette.open();
             return;
@@ -891,8 +892,12 @@ export default class PlyphExtension extends Extension {
             return;
         const client = this._client;
         let focusedWindow = global.display.focus_window;
-        if (!options.fromPanel)
+        if (options.fromPanel && !focusedWindow && !Main.overview.visible) {
+            global.display.focus_default_window(global.get_current_time());
+            focusedWindow = global.display.focus_window;
+        } else if (!options.fromPanel) {
             focusedWindow ??= this._floatingSourceWindow;
+        }
         const recentSelection = this._recentSelection;
         const hasRecentAnchor = recentSelection && recentSelection.window === focusedWindow &&
             (fromFloatingToolbar || GLib.get_monotonic_time() - recentSelection.timestamp <= SELECTION_ANCHOR_MAX_AGE);
@@ -1096,23 +1101,21 @@ export default class PlyphExtension extends Extension {
                 this._dictation.showCompletion(session, _('Copied'));
             },
             null,
-            null,
+            () => {
+                if (this._previewDialog === dialog)
+                    this._previewDialog = null;
+            },
             session.selection?.text ?? null, edit, null, {
                 title: edit ? _('Spoken edit') : _('Dictation'),
                 insert: edit ? _('Replace') : originalTarget ? _('Insert') : _('Insert here'),
                 note,
                 actions,
-                iconsPath: `${this.path}/icons`,
                 runAction: (action, draft) => actionClient.transform(draft, action.mode, action.prompt ?? null, action),
                 destroy: () => actionClient.destroy(),
             });
         this._configureCompactPreview(dialog, {monitor: session.anchor?.monitor ?? session.monitor.index});
         dialog.dismissOutside = false;
         this._dictation.presentDraft(dialog, session);
-        dialog.connect('destroy', () => {
-            if (this._previewDialog === dialog)
-                this._previewDialog = null;
-        });
         this._hideFloatingButton();
         this._previewDialog = dialog;
         dialog.opacity = 0;
@@ -1163,14 +1166,14 @@ export default class PlyphExtension extends Extension {
         const compact = this._settings.get_string('result-preview-style') === 'compact';
         const sourceActor = compact && this._settings.get_boolean('compact-stack-with-source')
             ? focusedWindow?.get_compositor_private() : null;
-        if (sourceActor?.get_parent())
+        const stackWithSource = Boolean(sourceActor?.get_parent());
+        if (stackWithSource)
             this._stackedPreviews.get(focusedWindow)?.destroy();
         const refinementClient = new AiClient(this._settings);
         const provider = options.provider || this._settings.get_string('provider');
         const refinementOptions = {...options, provider,
             model: options.model || providerModel(this._settings, provider), inputMode: 'prompt'};
         const refinement = {
-            iconsPath: `${this.path}/icons`,
             run: (result, instruction) => refinementClient.transform(
                 JSON.stringify({original: context, currentResult: result, instruction}), 'custom',
                 'Refine currentResult according to instruction. Use original as reference when needed. ' +
@@ -1216,18 +1219,16 @@ export default class PlyphExtension extends Extension {
             },
             null,
             () => {
+                if (stackWithSource && this._stackedPreviews.get(focusedWindow) === dialog)
+                    this._stackedPreviews.delete(focusedWindow);
                 if (this._previewDialog === dialog)
                     this._previewDialog = null;
             }, original, this._settings.get_boolean('preview-show-changes'), refinement);
         if (compact)
             this._configureCompactPreview(dialog, placement);
-        if (sourceActor?.get_parent()) {
+        if (stackWithSource) {
             dialog.attachToSource(focusedWindow, sourceActor);
             this._stackedPreviews.set(focusedWindow, dialog);
-            dialog.connect('destroy', () => {
-                if (this._stackedPreviews.get(focusedWindow) === dialog)
-                    this._stackedPreviews.delete(focusedWindow);
-            });
         } else {
             this._previewDialog = dialog;
         }

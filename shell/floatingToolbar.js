@@ -1,8 +1,8 @@
 import {_} from '../i18n.js';
 import {isBundledIcon} from '../actions.js';
+import {bundledIcon} from '../icons.js';
 import Clutter from 'gi://Clutter';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
@@ -51,7 +51,7 @@ function formatShortcut(accel) {
 
 export const FloatingToolbar = GObject.registerClass(
 class FloatingToolbar extends St.BoxLayout {
-    _init(gicon, getActions, onAction, onMore, onExpandedChanged, settings, iconDirectory,
+    _init(gicon, getActions, onAction, onMore, onExpandedChanged, settings,
         onVoiceEdit = null, getProviderLabel = null) {
         super._init({
             style_class: 'plyph-floating-toolbar',
@@ -82,11 +82,10 @@ class FloatingToolbar extends St.BoxLayout {
         this._getProviderLabel = getProviderLabel;
         this._onExpandedChanged = onExpandedChanged;
         this._settings = settings;
-        this._iconDir = iconDirectory;
         this._bundledIcons = new Map();
         this._toolbarIcons = Object.fromEntries(
             ['ask', 'correct', 'rewrite', 'prompt', 'custom', 'more', 'mic'].map(name =>
-                [name, Gio.icon_new_for_string(`${iconDirectory}/plyph-${name}-symbolic.svg`)]));
+                [name, bundledIcon(`plyph-${name}-symbolic`)]));
 
         this._stripBox = new St.BoxLayout({
             style_class: 'plyph-floating-strip',
@@ -621,7 +620,7 @@ class FloatingToolbar extends St.BoxLayout {
             if (isBundledIcon(action.icon)) {
                 let gicon = this._bundledIcons.get(action.icon);
                 if (!gicon) {
-                    gicon = Gio.icon_new_for_string(`${this._iconDir}/${action.icon}.svg`);
+                    gicon = bundledIcon(action.icon);
                     this._bundledIcons.set(action.icon, gicon);
                 }
                 return {gicon};

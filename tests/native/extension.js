@@ -10,6 +10,7 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import PlyphExtension from './subject.js';
 import {AiClient} from './ai.js';
+import {bundledIcon, registerIcons} from './icons.js';
 import {SelectionCapture} from './shell/selectionCapture.js';
 import {Dictation} from './shell/dictation.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -53,7 +54,7 @@ class PlyphTestInputMethod extends Clutter.InputMethod {
     }
 });
 
-async function checkIme(backend, combo, iconsPath) {
+async function checkIme(backend, combo) {
     const original = backend.get_input_method();
     const input = new TestInputMethod();
     backend.set_input_method(input);
@@ -63,7 +64,6 @@ async function checkIme(backend, combo, iconsPath) {
         popup = new CompactResultPopup('', null, () => {}, null, () => { popup = null; },
             null, false, {
                 ask: {hasSelection: false},
-                iconsPath,
                 discuss: async conversation => {
                     questions.push(conversation.at(-1).content);
                     return 'Reply';
@@ -100,8 +100,15 @@ async function checkIme(backend, combo, iconsPath) {
 }
 
 export default class NativeTest extends Extension {
-    enable(){this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,2500,()=>{this._timer=0;this.run().catch(error=>{print('PLYPH-NATIVE: FAIL '+error.message+'\n'+error.stack);global.context.terminate();});return GLib.SOURCE_REMOVE;});}
-    disable(){if(this._timer)GLib.Source.remove(this._timer);this._dialog?.destroy();}
+    enable(){
+        this._iconResource = registerIcons(this.path);
+        this._timer=GLib.timeout_add(GLib.PRIORITY_DEFAULT,2500,()=>{this._timer=0;this.run().catch(error=>{print('PLYPH-NATIVE: FAIL '+error.message+'\n'+error.stack);global.context.terminate();});return GLib.SOURCE_REMOVE;});
+    }
+    disable(){
+        if(this._timer)GLib.Source.remove(this._timer);
+        this._dialog?.destroy();
+        Gio.resources_unregister(this._iconResource);
+    }
     async run(){
         const backend=global.stage.context?.get_backend() ?? Clutter.get_default_backend();
         const seat=backend.get_default_seat();
@@ -120,7 +127,7 @@ export default class NativeTest extends Extension {
         settings.set_double('compact-popup-scale', 1.25);
         Main.overview.hide();
         await delay(350);
-        await checkIme(backend, combo, `${this.path}/icons`);
+        await checkIme(backend, combo);
         assert(Main.actionMode === Shell.ActionMode.NORMAL, 'desktop is ready for the dictation shortcut');
         settings.set_strv('dictation-shortcut', ['<Control><Shift>F9']);
         const dictation = new Dictation(settings, {
@@ -295,8 +302,8 @@ export default class NativeTest extends Extension {
                 assert(insertion?.[0] === 'Edited draft' && insertion[3] === win && insertion[5],
                     'dictation inserts the edited draft with the original-window check');
                 await delay(1150);
-                const selectionToolbar = new FloatingToolbar(Gio.icon_new_for_string(`${this.path}/icons/plyph-symbolic.svg`),
-                    () => [], () => {}, () => {}, () => {}, settings, `${this.path}/icons`, button => {
+                const selectionToolbar = new FloatingToolbar(bundledIcon('plyph-symbolic'),
+                    () => [], () => {}, () => {}, () => {}, settings, button => {
                         voice.startSelection(button, win);
                         selectionToolbar.hide();
                     });
@@ -463,7 +470,7 @@ export default class NativeTest extends Extension {
             assert(field.clutter_text.get_text()===expected,`${name}: remains read-only`);
         };
         const d=new ResultDialog('Original result',()=>{},()=>{},null,null,'Source',false,
-            {iconsPath:this.path+'/icons',run:async()=>'Refined result',discuss:async()=>'**Formatted reply**',destroy(){}});
+            {run:async()=>'Refined result',discuss:async()=>'**Formatted reply**',destroy(){}});
         this._dialog=d;d.open();await delay(250);
         await edit(d._label,'Result editor');
         d._label.clutter_text.grab_key_focus();d._label.clutter_text.set_selection(-1,-1);await combo(Clutter.KEY_Return);
@@ -637,7 +644,7 @@ export default class NativeTest extends Extension {
 
         let closedCompact=false;
         const compact=new CompactResultPopup('Short result',()=>{},()=>{},null,()=>{closedCompact=true;},
-            'Original text',false,{modelLabel:'Groq · test-model',iconsPath:this.path+'/icons',run:async()=>'Refined popup result',destroy(){}});
+            'Original text',false,{modelLabel:'Groq · test-model',run:async()=>'Refined popup result',destroy(){}});
         compact.setPopupSize(1.25);
         compact.dismissOutside=true;
         compact.selectionAnchor={x:220,y:190};
@@ -724,7 +731,7 @@ export default class NativeTest extends Extension {
         pointer.notify_button(time(),1,Clutter.ButtonState.RELEASED);await delay(100);
         assert(closedCompact,'Outside click closes compact preview when enabled');
         const persistent=new CompactResultPopup('Keep open',()=>{},()=>{},null,()=>{this._dialog=null;},
-            'Original',false,{iconsPath:this.path+'/icons',destroy(){}});
+            'Original',false,{destroy(){}});
         persistent.setPopupSize(1.25);
         persistent.sourceFrame={x:180,y:230,width:860,height:400};
         persistent.blurBackground=Number.parseInt(Config.PACKAGE_VERSION,10)===51;
@@ -789,7 +796,7 @@ export default class NativeTest extends Extension {
 
         const values={'toolbar-layout':'vertical','popup-theme':'dark','quick-actions':'["translate"]'};
         const toolbar=new FloatingToolbar(null,()=>[{id:'translate',mode:'custom',name:'Translate',icon:'web-browser-symbolic'}],
-            ()=>{},()=>{},null,{get_string:key=>values[key]??'',get_int:()=>18},this.path+'/icons');
+            ()=>{},()=>{},null,{get_string:key=>values[key]??'',get_int:()=>18});
         Main.uiGroup.add_child(toolbar);
         try{
             toolbar.applyAppearance();toolbar.toggleExpanded();
@@ -1031,7 +1038,7 @@ export default class NativeTest extends Extension {
         for(const blur of blurModes){
             for(const theme of ['light','dark']){
                 const sample=new CompactResultPopup('',null,()=>{},null,()=>{},null,false,{
-                    ask:{hasSelection:true},iconsPath:this.path+'/icons',modelLabel:'Groq · test model',destroy(){},
+                    ask:{hasSelection:true},modelLabel:'Groq · test model',destroy(){},
                 });
                 this._dialog=sample;
                 sample.blurBackground=blur;
